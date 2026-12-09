@@ -1,17 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sun, Moon } from 'lucide-react';
+import { Sun, Moon, Play, Pause, Search } from 'lucide-react';
 import Scene from './components/Scene';
 import ProfileDrawer from './components/ProfileDrawer';
 import ContactModal from './components/ContactModal';
 import CaseStudyModal from './components/CaseStudyModal';
-import EditorModal from './components/EditorModal';
 import { defaultPortfolioData, THEMES, getActiveTheme } from './data/portfolio';
+
+const EditorModal = lazy(() => import('./components/EditorModal'));
+const CommandPalette = lazy(() => import('./components/CommandPalette'));
 
 const STORAGE_KEY = 'devos_showcase_v4';
 
+function parseHashState() {
+  try {
+    const raw = window.location.hash.replace(/^#/, '');
+    if (!raw) return {};
+    const params = new URLSearchParams(raw);
+    return {
+      project: params.get('project'),
+      theme: params.get('theme'),
+      mode: params.get('mode'),
+    };
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
+  const initialHashRef = useRef(parseHashState());
+
   const [portfolioData, setPortfolioData] = useState(() => {
+    let base = defaultPortfolioData;
     try {
       // Purge legacy storage keys to guarantee no old user data persists
       localStorage.removeItem('devos_portfolio_v2');
@@ -27,20 +47,44 @@ export default function App() {
           !parsed?.name?.toLowerCase().includes('shaurya') &&
           !parsed?.name?.toLowerCase().includes('aryan')
         ) {
-          return parsed;
+          base = parsed;
         }
       }
-      return defaultPortfolioData;
     } catch {
-      return defaultPortfolioData;
+      base = defaultPortfolioData;
     }
+
+    const hash = initialHashRef.current;
+    return {
+      ...base,
+      theme: hash.theme && THEMES[hash.theme] ? hash.theme : base.theme,
+      mode: hash.mode === 'light' || hash.mode === 'dark' ? hash.mode : base.mode,
+    };
   });
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const targetProject = initialHashRef.current.project;
+    if (!targetProject || !portfolioData.projects?.length) return 0;
+    const idx = portfolioData.projects.findIndex(
+      (p) =>
+        p.id === targetProject ||
+        p.title?.toLowerCase() === targetProject.toLowerCase()
+    );
+    return idx >= 0 ? idx : 0;
+  });
+
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [inspectedIndex, setInspectedIndex] = useState(null);
+  const [isAutoPlay, setIsAutoPlay] = useState(false);
+  const [isStageHovered, setIsStageHovered] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+
   const wheelCooldown = useRef(false);
   const dragOffsetRef = useRef(0);
   const isDraggingRef = useRef(false);
@@ -55,6 +99,15 @@ export default function App() {
     }
   }, [portfolioData]);
 
+  // Listen for prefers-reduced-motion changes
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const mode = portfolioData.mode || 'dark';
   const isLight = mode === 'light';
   const currentTheme = getActiveTheme(portfolioData.theme, mode);
@@ -64,7 +117,38 @@ export default function App() {
   const inspectedProject =
     inspectedIndex !== null ? projects[inspectedIndex] || null : null;
   const isAnyModalOpen =
-    isEditorOpen || isProfileOpen || isContactOpen || Boolean(inspectedProject);
+    isEditorOpen ||
+    isProfileOpen ||
+    isContactOpen ||
+    isCommandOpen ||
+    Boolean(inspectedProject);
+
+  // Sync active project, theme & mode to URL hash for clean shareable deep links
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams();
+      if (activeProject?.id) params.set('project', activeProject.id);
+      params.set('theme', currentTheme.id);
+      params.set('mode', mode);
+      const nextHash = `#${params.toString()}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', nextHash);
+      }
+    } catch {
+      // Ignore history API restrictions in embedded contexts
+    }
+  }, [activeProject?.id, currentTheme.id, mode]);
+
+  // Auto-Showcase tour timer (pauses on hover, drag, or open modals)
+  useEffect(() => {
+    if (!isAutoPlay || isAnyModalOpen || isStageHovered || totalProjects <= 1) return;
+    const id = setInterval(() => {
+      if (!isDraggingRef.current) {
+        setActiveIndex((prev) => (prev + 1) % totalProjects);
+      }
+    }, 4500);
+    return () => clearInterval(id);
+  }, [isAutoPlay, isAnyModalOpen, isStageHovered, totalProjects]);
 
   const toggleMode = () => {
     setPortfolioData((prev) => ({
@@ -96,6 +180,7 @@ export default function App() {
         wheelCooldown.current = false;
       }, 280);
 
+      setIsAutoPlay(false);
       if (delta > 0) {
         setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
       } else {
@@ -104,17 +189,32 @@ export default function App() {
     };
 
     const handleKeyDown = (e) => {
+      // Global Cmd/Ctrl + K Command Palette shortcut
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandOpen((prev) => !prev);
+        return;
+      }
+
       if (isAnyModalOpen) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      if (e.key === '/') {
+        e.preventDefault();
+        setIsCommandOpen(true);
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        setIsAutoPlay(false);
         setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        setIsAutoPlay(false);
         setActiveIndex((prev) => Math.max(0, prev - 1));
       } else if (e.key >= '1' && e.key <= '9') {
         const idx = Number(e.key) - 1;
-        if (idx < totalProjects) setActiveIndex(idx);
+        if (idx < totalProjects) {
+          setIsAutoPlay(false);
+          setActiveIndex(idx);
+        }
       } else if (e.key === ' ' || e.key === 'Enter') {
         if (tag === 'BUTTON' || tag === 'A') return;
         e.preventDefault();
@@ -148,6 +248,7 @@ export default function App() {
       const diffY = touchEndY - touchStartY;
 
       if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
+        setIsAutoPlay(false);
         if (diffX < 0) {
           setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
         } else {
@@ -182,6 +283,7 @@ export default function App() {
         activeDrag = true;
         isDraggingRef.current = true;
         wasDraggedRef.current = true;
+        setIsAutoPlay(false);
         document.body.style.cursor = 'grabbing';
       }
       if (activeDrag) {
@@ -229,6 +331,11 @@ export default function App() {
       }`}
       style={{ background: currentTheme.cssBg }}
     >
+      {/* Screen-reader live announcement for active project changes */}
+      <div className="sr-only" aria-live="polite">
+        {activeProject ? `Active project ${activeIndex + 1} of ${totalProjects}: ${activeProject.title}` : ''}
+      </div>
+
       {/* 3D WebGL Background Canvas */}
       <div
         className="absolute inset-0 z-0"
@@ -243,13 +350,15 @@ export default function App() {
           dragOffsetRef={dragOffsetRef}
           isDraggingRef={isDraggingRef}
           wasDraggedRef={wasDraggedRef}
+          onCardHoverChange={setIsStageHovered}
+          reducedMotion={reducedMotion}
         />
       </div>
 
       {/* Top Editorial HUD Header */}
       <header className="absolute top-0 left-0 right-0 z-20 px-4 sm:px-10 py-3.5 sm:py-4 flex flex-wrap md:grid md:grid-cols-[1fr_auto_1fr] items-center gap-3 pointer-events-none">
-        {/* Left: Brand, Mode Switcher & 5 Color Theme Pills */}
-        <div className="flex items-center gap-2.5 sm:gap-4 pointer-events-auto justify-self-start">
+        {/* Left: Brand, Mode Switcher, Command Trigger & 5 Color Theme Pills */}
+        <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto justify-self-start">
           <span
             className={`text-[11px] sm:text-xs tracking-[0.25em] uppercase font-mono transition-colors ${
               isLight ? 'text-zinc-950 font-bold' : 'text-white/80 font-medium'
@@ -313,6 +422,21 @@ export default function App() {
               />
             ))}
           </div>
+
+          {/* Command Palette Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsCommandOpen(true)}
+            title="Command Palette (Ctrl/Cmd + K or /)"
+            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono transition-all cursor-pointer ${
+              isLight
+                ? 'bg-white/90 border-zinc-300 text-zinc-700 hover:text-black hover:border-zinc-900 shadow-sm'
+                : 'bg-black/45 border-white/15 text-white/70 hover:text-white hover:border-white/40'
+            }`}
+          >
+            <Search size={11} />
+            <span>⌘K</span>
+          </button>
         </div>
 
         {/* Center Top Identity Heading */}
@@ -348,6 +472,7 @@ export default function App() {
               setIsContactOpen(false);
               setInspectedIndex(null);
               setIsEditorOpen(false);
+              setIsCommandOpen(false);
               setActiveIndex(0);
             }}
             className={`transition cursor-pointer ${
@@ -381,14 +506,32 @@ export default function App() {
 
       {/* Bottom Interactive Carousel Controls & Builder Bar */}
       <footer className="absolute bottom-5 sm:bottom-6 left-0 right-0 z-20 px-4 sm:px-10 flex items-center justify-between pointer-events-none">
-        {/* Left: Active Card Indicator Dots */}
+        {/* Left: Active Card Indicator Dots + Auto-Showcase Toggle */}
         <div
-          className={`hidden sm:flex items-center gap-3 pointer-events-auto border backdrop-blur-md px-4 py-2 rounded-full transition-colors ${
+          className={`hidden sm:flex items-center gap-3 pointer-events-auto border backdrop-blur-md px-3.5 py-2 rounded-full transition-colors ${
             isLight
               ? 'bg-white/90 border-zinc-300 shadow-sm text-zinc-950'
               : 'bg-black/45 border-white/15 text-white/70'
           }`}
         >
+          <button
+            type="button"
+            onClick={() => setIsAutoPlay((prev) => !prev)}
+            title={isAutoPlay ? 'Pause Auto-Showcase' : 'Start Auto-Showcase'}
+            className={`p-1 rounded-full transition-colors cursor-pointer ${
+              isAutoPlay
+                ? isLight
+                  ? 'bg-zinc-950 text-white'
+                  : 'bg-white text-black'
+                : isLight
+                ? 'text-zinc-700 hover:bg-zinc-200'
+                : 'text-white/70 hover:bg-white/15'
+            }`}
+            aria-label={isAutoPlay ? 'Pause Auto-Showcase' : 'Play Auto-Showcase'}
+          >
+            {isAutoPlay ? <Pause size={10} /> : <Play size={10} />}
+          </button>
+
           <span
             className={`text-[11px] tracking-[0.2em] uppercase font-mono ${
               isLight ? 'font-bold text-zinc-950' : 'font-medium'
@@ -401,7 +544,10 @@ export default function App() {
               <button
                 key={proj.id || idx}
                 type="button"
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setIsAutoPlay(false);
+                  setActiveIndex(idx);
+                }}
                 className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                   activeIndex === idx
                     ? 'w-6'
@@ -426,12 +572,33 @@ export default function App() {
           </span>
         </div>
 
-        {/* Center: Prev / Edit Portfolio / Next Controls + Subtle Gesture Hint */}
-        <div className="mx-auto flex flex-col items-center gap-1.5 pointer-events-auto">
+        {/* Center: Mobile Dots + Prev / Edit Portfolio / Next Controls + Subtle Gesture Hint */}
+        <div className="mx-auto flex flex-col items-center gap-2 pointer-events-auto">
+          <div className="flex sm:hidden items-center gap-1.5 px-3 py-1 rounded-full border backdrop-blur-md bg-black/35 border-white/15">
+            {projects.map((proj, idx) => (
+              <button
+                key={proj.id || idx}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  activeIndex === idx ? 'w-5' : 'w-1.5 bg-white/40'
+                }`}
+                style={{
+                  backgroundColor:
+                    activeIndex === idx ? proj.accent || currentTheme.accent : undefined,
+                }}
+                aria-label={`Project ${idx + 1}`}
+              />
+            ))}
+          </div>
+
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
+              onClick={() => {
+                setIsAutoPlay(false);
+                setActiveIndex((prev) => Math.max(0, prev - 1));
+              }}
               disabled={activeIndex === 0}
               className={`w-10 h-10 rounded-full border transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${
                 isLight
@@ -461,7 +628,10 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1))}
+              onClick={() => {
+                setIsAutoPlay(false);
+                setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
+              }}
               disabled={activeIndex === totalProjects - 1}
               className={`w-10 h-10 rounded-full border transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${
                 isLight
@@ -483,7 +653,7 @@ export default function App() {
                 : 'text-white/40'
             }`}
           >
-            Drag · Scroll · Keys 1–{Math.min(9, totalProjects)} · Space to Inspect
+            Drag · Scroll · ⌘K Palette · Space to Inspect
           </span>
         </div>
 
@@ -548,23 +718,51 @@ export default function App() {
         mode={mode}
       />
 
-      {/* SaaS Portfolio Maker Studio */}
-      <EditorModal
-        isOpen={isEditorOpen}
-        onClose={() => setIsEditorOpen(false)}
-        portfolioData={portfolioData}
-        setPortfolioData={setPortfolioData}
-        onFocusProject={(idx) => {
-          setActiveIndex(idx);
-          setIsEditorOpen(false);
-        }}
-        onResetDefault={() => {
-          localStorage.removeItem(STORAGE_KEY);
-          setPortfolioData(defaultPortfolioData);
-          setActiveIndex(0);
-        }}
-        mode={mode}
-      />
+      {/* Lazy-Loaded Command Palette */}
+      <Suspense fallback={null}>
+        <CommandPalette
+          isOpen={isCommandOpen}
+          onClose={() => setIsCommandOpen(false)}
+          projects={projects}
+          currentThemeId={currentTheme.id}
+          onSelectProject={(idx) => {
+            setIsAutoPlay(false);
+            setActiveIndex(idx);
+          }}
+          onInspectProject={(idx) => setInspectedIndex(idx)}
+          onSelectTheme={(themeId) =>
+            setPortfolioData((prev) => ({ ...prev, theme: themeId }))
+          }
+          mode={mode}
+          onToggleMode={toggleMode}
+          isAutoPlay={isAutoPlay}
+          onToggleAutoPlay={() => setIsAutoPlay((prev) => !prev)}
+          onOpenProfile={() => setIsProfileOpen(true)}
+          onOpenContact={() => setIsContactOpen(true)}
+          onOpenEditor={() => setIsEditorOpen(true)}
+        />
+      </Suspense>
+
+      {/* Lazy-Loaded SaaS Portfolio Maker Studio */}
+      <Suspense fallback={null}>
+        <EditorModal
+          isOpen={isEditorOpen}
+          onClose={() => setIsEditorOpen(false)}
+          portfolioData={portfolioData}
+          setPortfolioData={setPortfolioData}
+          onFocusProject={(idx) => {
+            setIsAutoPlay(false);
+            setActiveIndex(idx);
+            setIsEditorOpen(false);
+          }}
+          onResetDefault={() => {
+            localStorage.removeItem(STORAGE_KEY);
+            setPortfolioData(defaultPortfolioData);
+            setActiveIndex(0);
+          }}
+          mode={mode}
+        />
+      </Suspense>
     </div>
   );
 }

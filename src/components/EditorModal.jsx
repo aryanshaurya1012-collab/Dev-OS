@@ -68,6 +68,7 @@ export default function EditorModal({
   const [activeTab, setActiveTab] = useState('profile');
   const [copied, setCopied] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Project Editor state
   const [editingProjectId, setEditingProjectId] = useState(null);
@@ -83,6 +84,8 @@ export default function EditorModal({
     accent: '#a78bfa',
     gradient: 'from-violet-500/30 via-indigo-950/40 to-zinc-950',
     description: '',
+    metric: '',
+    coverImage: '',
     tech: 'React, Three.js, WebGL',
     highlights: [
       'Real-time physical rendering pipeline.',
@@ -215,6 +218,8 @@ export default function EditorModal({
       description:
         newProject.description.trim() ||
         'Interactive architecture and high-performance design engineering.',
+      metric: newProject.metric.trim(),
+      coverImage: newProject.coverImage.trim(),
       tech: techArray,
       highlights: newProject.highlights.filter((h) => h.trim().length > 0),
       liveUrl: newProject.liveUrl.trim(),
@@ -233,6 +238,8 @@ export default function EditorModal({
       accent: '#a78bfa',
       gradient: 'from-violet-500/30 via-indigo-950/40 to-zinc-950',
       description: '',
+      metric: '',
+      coverImage: '',
       tech: 'React, Three.js, WebGL',
       highlights: [
         'Real-time physical rendering pipeline.',
@@ -304,6 +311,22 @@ export default function EditorModal({
     a.click();
     URL.revokeObjectURL(url);
     showToast('Downloaded portfolio.json');
+  };
+
+  const handleDownloadPortfolioModule = () => {
+    const moduleSource = `export const defaultPortfolioData = ${JSON.stringify(
+      portfolioData,
+      null,
+      2
+    )};\n`;
+    const blob = new Blob([moduleSource], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'portfolio-config.js';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded portfolio-config.js');
   };
 
   const handleImportJSON = () => {
@@ -443,16 +466,29 @@ export default function EditorModal({
               <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  onClick={onResetDefault}
+                  onClick={() => {
+                    if (!confirmReset) {
+                      setConfirmReset(true);
+                      setTimeout(() => setConfirmReset(false), 3000);
+                      return;
+                    }
+                    setConfirmReset(false);
+                    onResetDefault();
+                    showToast('Restored default showcase');
+                  }}
                   className={`font-sans text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1.5 cursor-pointer ${
-                    isLight
+                    confirmReset
+                      ? 'bg-rose-500 text-white border-rose-500 font-semibold'
+                      : isLight
                       ? 'text-zinc-700 hover:text-black border-black/15 hover:border-black'
                       : 'text-zinc-400 hover:text-white border-white/10 hover:border-white'
                   }`}
                   title="Reset to default showcase portfolio"
                 >
                   <RotateCcw size={13} />
-                  <span className="hidden sm:inline">Reset Default</span>
+                  <span className="hidden sm:inline">
+                    {confirmReset ? 'Confirm Reset?' : 'Reset Default'}
+                  </span>
                 </button>
 
                 <button
@@ -743,6 +779,32 @@ export default function EditorModal({
                               }))
                             }
                             placeholder="https://github.com"
+                            className={inputCls}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>Highlight Metric (Optional)</label>
+                          <input
+                            type="text"
+                            value={newProject.metric}
+                            onChange={(e) =>
+                              setNewProject((p) => ({ ...p, metric: e.target.value }))
+                            }
+                            placeholder="e.g. 60 FPS · 100k TPS"
+                            className={inputCls}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>Cover Image URL (Optional)</label>
+                          <input
+                            type="text"
+                            value={newProject.coverImage}
+                            onChange={(e) =>
+                              setNewProject((p) => ({ ...p, coverImage: e.target.value }))
+                            }
+                            placeholder="https://..."
                             className={inputCls}
                           />
                         </div>
@@ -1074,6 +1136,38 @@ export default function EditorModal({
                                         e.target.value
                                       )
                                     }
+                                    className={inputCls}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={labelCls}>Highlight Metric (Optional)</label>
+                                  <input
+                                    type="text"
+                                    value={project.metric || ''}
+                                    onChange={(e) =>
+                                      handleUpdateProjectField(
+                                        project.id,
+                                        'metric',
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="e.g. 60 FPS · WebGL2"
+                                    className={inputCls}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={labelCls}>Cover Image URL (Optional)</label>
+                                  <input
+                                    type="text"
+                                    value={project.coverImage || ''}
+                                    onChange={(e) =>
+                                      handleUpdateProjectField(
+                                        project.id,
+                                        'coverImage',
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="https://..."
                                     className={inputCls}
                                   />
                                 </div>
@@ -1444,6 +1538,19 @@ export default function EditorModal({
                       >
                         <Download size={14} />
                         <span>Download .json File</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleDownloadPortfolioModule}
+                        className={`px-5 py-2.5 rounded-xl border font-sans text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                          isLight
+                            ? 'bg-black/5 hover:bg-black/10 border-black/15 text-zinc-900'
+                            : 'bg-white/5 hover:bg-white/10 border-white/15 text-white'
+                        }`}
+                      >
+                        <FileText size={14} />
+                        <span>Export portfolio-config.js</span>
                       </button>
                     </div>
                   </div>

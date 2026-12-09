@@ -14,6 +14,8 @@ export default function ProjectGallery({
   dragOffsetRef,
   isDraggingRef,
   wasDraggedRef,
+  onCardHoverChange,
+  reducedMotion = false,
 }) {
   const smoothIndex = useRef(activeIndex);
 
@@ -41,6 +43,8 @@ export default function ProjectGallery({
           onInspectProject={onInspectProject}
           isModalOpen={isModalOpen}
           wasDraggedRef={wasDraggedRef}
+          onHoverChange={onCardHoverChange}
+          reducedMotion={reducedMotion}
           themeConfig={themeConfig}
           mode={mode}
         />

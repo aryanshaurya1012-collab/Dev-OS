@@ -22,11 +22,16 @@ export default function CaseStudyModal({
 }) {
   const isLight = mode === 'light';
   const [shared, setShared] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
   const lastProjectRef = useRef(project);
   if (project) {
     lastProjectRef.current = project;
   }
   const activeProject = project || lastProjectRef.current;
+
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [activeProject?.id, activeProject?.coverImage]);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -45,8 +50,9 @@ export default function CaseStudyModal({
 
   const handleCopyBrief = async () => {
     if (!activeProject) return;
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
     const summary = `${activeProject.title} (${activeProject.year || '2026'}) — ${activeProject.description}${
-      activeProject.liveUrl ? `\n${activeProject.liveUrl}` : ''
+      shareUrl ? `\n${shareUrl}` : ''
     }`;
     try {
       await navigator.clipboard.writeText(summary);
@@ -178,13 +184,26 @@ export default function CaseStudyModal({
               >
                 {/* Title & Accent Glow */}
                 <div className="py-6 space-y-3">
-                  <h2
-                    className={`font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-tight ${
-                      isLight ? 'text-zinc-950 font-medium' : 'text-white'
-                    }`}
-                  >
-                    {activeProject.title}
-                  </h2>
+                  <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                    <h2
+                      className={`font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-tight ${
+                        isLight ? 'text-zinc-950 font-medium' : 'text-white'
+                      }`}
+                    >
+                      {activeProject.title}
+                    </h2>
+                    {activeProject.metric && (
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-mono font-bold border ${
+                          isLight
+                            ? 'bg-zinc-100 border-zinc-300 text-zinc-900'
+                            : 'bg-white/10 border-white/20 text-white'
+                        }`}
+                      >
+                        {activeProject.metric}
+                      </span>
+                    )}
+                  </div>
 
                   <p
                     className={`font-sans text-sm sm:text-base leading-relaxed font-normal ${
@@ -193,6 +212,21 @@ export default function CaseStudyModal({
                   >
                     {activeProject.description}
                   </p>
+
+                  {activeProject.coverImage && !coverFailed && (
+                    <div
+                      className={`mt-4 rounded-2xl overflow-hidden border max-h-56 ${
+                        isLight ? 'border-zinc-200 bg-zinc-100' : 'border-white/15 bg-black/40'
+                      }`}
+                    >
+                      <img
+                        src={activeProject.coverImage}
+                        alt={activeProject.title}
+                        onError={() => setCoverFailed(true)}
+                        className="w-full h-52 object-cover"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Architecture Highlights */}

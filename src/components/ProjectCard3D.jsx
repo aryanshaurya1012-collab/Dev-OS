@@ -127,6 +127,8 @@ export default function ProjectCard3D({
   onInspectProject,
   isModalOpen = false,
   wasDraggedRef,
+  onHoverChange,
+  reducedMotion = false,
   themeConfig,
   mode = 'dark',
 }) {
@@ -141,14 +143,21 @@ export default function ProjectCard3D({
   const hoverFactorRef = useRef(0);
   const currentTiltRef = useRef({ x: 0, y: 0 });
   const [hovered, setHovered] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
 
   const isLight = mode === 'light';
   const paddedIndex = String(index + 1).padStart(2, '0');
   const paddedTotal = String(totalProjects).padStart(2, '0');
+  const hasCover = Boolean(project?.coverImage?.trim()) && !coverFailed;
+
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [project?.coverImage]);
 
   const syncHoverState = () => {
     const nextHovered = !isModalOpen && (meshHoveredRef.current || domHoveredRef.current);
     setHovered(nextHovered);
+    onHoverChange?.(nextHovered);
     document.body.style.cursor = nextHovered ? 'pointer' : 'auto';
     if (!nextHovered) {
       pointerTargetRef.current.x = 0;
@@ -163,9 +172,10 @@ export default function ProjectCard3D({
       pointerTargetRef.current.x = 0;
       pointerTargetRef.current.y = 0;
       setHovered(false);
+      onHoverChange?.(false);
       document.body.style.cursor = 'auto';
     }
-  }, [isModalOpen]);
+  }, [isModalOpen, onHoverChange]);
 
   useEffect(() => {
     return () => {
@@ -198,16 +208,18 @@ export default function ProjectCard3D({
 
     // Smooth hover lift, scale, and 3D parallax tilt
     easing.damp(hoverFactorRef, 'current', isHoverActive ? 1 : 0, 0.14, dt);
-    const targetTiltX = isHoverActive ? pointerTargetRef.current.y * 0.14 : 0;
-    const targetTiltY = isHoverActive ? pointerTargetRef.current.x * -0.14 : 0;
+    const tiltStrength = reducedMotion ? 0 : 0.14;
+    const targetTiltX = isHoverActive ? pointerTargetRef.current.y * tiltStrength : 0;
+    const targetTiltY = isHoverActive ? pointerTargetRef.current.x * -tiltStrength : 0;
     easing.damp(currentTiltRef.current, 'x', targetTiltX, 0.14, dt);
     easing.damp(currentTiltRef.current, 'y', targetTiltY, 0.14, dt);
 
-    // Subtle organic breathing float (dampened while hovered)
-    const floatY =
-      Math.sin(state.clock.elapsedTime * 1.1 + index * 1.35) *
-      0.045 *
-      (1 - hoverFactorRef.current * 0.65);
+    // Subtle organic breathing float (disabled if prefers-reduced-motion)
+    const floatY = reducedMotion
+      ? 0
+      : Math.sin(state.clock.elapsedTime * 1.1 + index * 1.35) *
+        0.045 *
+        (1 - hoverFactorRef.current * 0.65);
 
     // Cylindrical curved 3D arch trajectory
     const targetX = dist * spacing;
@@ -440,33 +452,71 @@ export default function ProjectCard3D({
               </p>
             </div>
 
-            {/* Visual Cover Banner Accent + Generative Telemetry Motif */}
+            {/* Visual Cover Banner Accent / Optional Cover Image */}
             <div className="relative z-10 my-auto py-1">
-              <div
-                className={`h-12 rounded-xl border flex items-center justify-between px-3.5 ${
-                  isLight ? 'bg-zinc-50 border-zinc-200' : 'border-white/10'
-                }`}
-                style={{
-                  background: isLight
-                    ? `linear-gradient(90deg, ${project.accent}18 0%, rgba(0,0,0,0.03) 100%)`
-                    : `linear-gradient(90deg, ${project.accent}18 0%, rgba(255,255,255,0.02) 100%)`,
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-2 h-2 rounded-full animate-ping"
-                    style={{ backgroundColor: project.accent }}
+              {hasCover ? (
+                <div
+                  className={`h-20 rounded-xl border overflow-hidden relative ${
+                    isLight ? 'border-zinc-200 bg-zinc-100' : 'border-white/15 bg-black/40'
+                  }`}
+                >
+                  <img
+                    src={project.coverImage}
+                    alt={project.title}
+                    onError={() => setCoverFailed(true)}
+                    className="w-full h-full object-cover"
+                    draggable={false}
                   />
-                  <span
-                    className={`font-sans text-[10px] uppercase tracking-widest font-bold ${
-                      isLight ? 'text-zinc-950' : 'text-zinc-300 font-semibold'
-                    }`}
-                  >
-                    Interactive Node
-                  </span>
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(180deg, transparent 35%, ${
+                        isLight ? 'rgba(255,255,255,0.6)' : 'rgba(10,8,14,0.75)'
+                      } 100%)`,
+                    }}
+                  />
+                  {project.metric && (
+                    <span
+                      className={`absolute bottom-2 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider border backdrop-blur-md ${
+                        isLight
+                          ? 'bg-white/90 border-zinc-300 text-zinc-950'
+                          : 'bg-black/70 border-white/20 text-white'
+                      }`}
+                    >
+                      {project.metric}
+                    </span>
+                  )}
                 </div>
-                <NodeMotif variant={index} color={project.accent || themeConfig?.accent || '#a78bfa'} />
-              </div>
+              ) : (
+                <div
+                  className={`h-12 rounded-xl border flex items-center justify-between px-3.5 ${
+                    isLight ? 'bg-zinc-50 border-zinc-200' : 'border-white/10'
+                  }`}
+                  style={{
+                    background: isLight
+                      ? `linear-gradient(90deg, ${project.accent}18 0%, rgba(0,0,0,0.03) 100%)`
+                      : `linear-gradient(90deg, ${project.accent}18 0%, rgba(255,255,255,0.02) 100%)`,
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-2 h-2 rounded-full animate-ping"
+                      style={{ backgroundColor: project.accent }}
+                    />
+                    <span
+                      className={`font-sans text-[10px] uppercase tracking-widest font-bold ${
+                        isLight ? 'text-zinc-950' : 'text-zinc-300 font-semibold'
+                      }`}
+                    >
+                      {project.metric || 'Interactive Node'}
+                    </span>
+                  </div>
+                  <NodeMotif
+                    variant={index}
+                    color={project.accent || themeConfig?.accent || '#a78bfa'}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Action Footer */}

@@ -229,27 +229,43 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={sent || !message.trim()}
-                className={`w-full py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-40 disabled:cursor-not-allowed ${
-                  isLight
-                    ? 'bg-zinc-950 text-white hover:bg-black'
-                    : 'bg-white text-black hover:bg-zinc-200'
-                }`}
-              >
-                {sent ? (
-                  <>
-                    <Check size={14} className="text-emerald-400" />
-                    <span>Transmission Confirmed</span>
-                  </>
-                ) : (
-                  <>
-                    <Send size={13} />
-                    <span>Transmit Message</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="submit"
+                  disabled={sent || !message.trim()}
+                  className={`flex-1 py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isLight
+                      ? 'bg-zinc-950 text-white hover:bg-black'
+                      : 'bg-white text-black hover:bg-zinc-200'
+                  }`}
+                >
+                  {sent ? (
+                    <>
+                      <Check size={14} className="text-emerald-400" />
+                      <span>Transmission Confirmed</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={13} />
+                      <span>Transmit Message</span>
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={`mailto:${email}?subject=${encodeURIComponent(
+                    `[${selectedTopic}] Portfolio Inquiry`
+                  )}&body=${encodeURIComponent(message)}`}
+                  className={`py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    isLight
+                      ? 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-950'
+                      : 'bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 hover:text-white'
+                  }`}
+                >
+                  <span>Mail App</span>
+                  <ArrowUpRight size={13} />
+                </a>
+              </div>
             </form>
           </motion.div>
         </div>

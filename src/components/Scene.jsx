@@ -196,11 +196,16 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
 }
 
 function CameraRig({ isModalOpen }) {
+  const { size } = useThree();
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
+    const aspect = size.width / Math.max(1, size.height);
+    // Pull camera back on narrow portrait viewports so monoliths fit comfortably
+    const baseZ = aspect < 0.7 ? 21.0 : aspect < 1.0 ? 17.5 : 14.5;
     const targetX = isModalOpen ? 0 : state.pointer.x * 0.45;
     const targetY = isModalOpen ? 0 : state.pointer.y * 0.25;
-    easing.damp3(state.camera.position, [targetX, targetY, 14.5], 0.25, dt);
+    easing.damp3(state.camera.position, [targetX, targetY, baseZ], 0.25, dt);
     state.camera.lookAt(0, 0, 0);
   });
   return null;
@@ -215,6 +220,8 @@ export default function Scene({
   dragOffsetRef,
   isDraggingRef,
   wasDraggedRef,
+  onCardHoverChange,
+  reducedMotion = false,
 }) {
   const mode = portfolioData.mode || 'dark';
   const themeConfig = getActiveTheme(portfolioData.theme, mode);
@@ -256,6 +263,8 @@ export default function Scene({
         dragOffsetRef={dragOffsetRef}
         isDraggingRef={isDraggingRef}
         wasDraggedRef={wasDraggedRef}
+        onCardHoverChange={onCardHoverChange}
+        reducedMotion={reducedMotion}
       />
 
       {/* CRT scanline/vignette in dark mode */}

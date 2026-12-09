@@ -26,6 +26,11 @@ body {
   box-sizing: border-box;
 }
 
+::selection {
+  background: rgba(245, 158, 11, 0.28);
+  color: inherit;
+}
+
 /* Custom scrollbar styling for editor modal */
 ::-webkit-scrollbar {
   width: 4px;

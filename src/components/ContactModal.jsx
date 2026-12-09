@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Mail, Copy, Check, ArrowUpRight, Send } from 'lucide-react';
 
+const INQUIRY_TOPICS = ['WebGL / 3D', 'Systems UI', 'Protocol Design', 'Advisory'];
+
 export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'dark' }) {
   const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState('');
+  const [selectedTopic, setSelectedTopic] = useState('WebGL / 3D');
   const [sent, setSent] = useState(false);
 
   const isLight = (mode || portfolioData?.mode) === 'light';
@@ -172,6 +175,39 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
 
             {/* Quick Dispatch Form */}
             <form onSubmit={handleSendSimulation} className="space-y-4">
+              <div>
+                <span
+                  className={`block font-sans text-xs uppercase tracking-wider mb-2 font-bold ${
+                    isLight ? 'text-zinc-900' : 'text-zinc-400'
+                  }`}
+                >
+                  Engagement Scope
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {INQUIRY_TOPICS.map((topic) => {
+                    const active = selectedTopic === topic;
+                    return (
+                      <button
+                        key={topic}
+                        type="button"
+                        onClick={() => setSelectedTopic(topic)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                          active
+                            ? isLight
+                              ? 'bg-zinc-950 text-white border-zinc-950'
+                              : 'bg-white text-black border-white'
+                            : isLight
+                            ? 'bg-zinc-50 border-zinc-300 text-zinc-700 hover:border-zinc-900'
+                            : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white hover:border-white/30'
+                        }`}
+                      >
+                        {topic}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label
                   className={`block font-sans text-xs uppercase tracking-wider mb-2 font-bold ${

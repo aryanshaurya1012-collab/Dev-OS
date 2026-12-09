@@ -11,12 +11,17 @@ export default function ProjectGallery({
   isModalOpen = false,
   themeConfig,
   mode = 'dark',
+  dragOffsetRef,
+  isDraggingRef,
+  wasDraggedRef,
 }) {
   const smoothIndex = useRef(activeIndex);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
-    easing.damp(smoothIndex, 'current', activeIndex, 0.22, dt);
+    const dragging = Boolean(isDraggingRef?.current);
+    const targetIndex = activeIndex + (dragOffsetRef?.current ?? 0);
+    easing.damp(smoothIndex, 'current', targetIndex, dragging ? 0.05 : 0.22, dt);
   });
 
   if (!projects.length) return null;
@@ -35,6 +40,7 @@ export default function ProjectGallery({
           onSelectProject={setActiveIndex}
           onInspectProject={onInspectProject}
           isModalOpen={isModalOpen}
+          wasDraggedRef={wasDraggedRef}
           themeConfig={themeConfig}
           mode={mode}
         />

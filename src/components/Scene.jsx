@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
 import { easing } from 'maath';
@@ -7,15 +7,40 @@ import ProjectGallery from './ProjectGallery';
 import CRTEffect from './CRTEffect';
 import { getActiveTheme } from '../data/portfolio';
 
+function createFloorGlowTexture() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.25)');
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 // Dynamic Scene Environment, Lighting & Floor Atmosphere Updater
-function SceneEnvironment({ themeConfig, isLight }) {
+function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
   const { scene } = useThree();
   const ambientLightRef = useRef(null);
   const keyLightRef = useRef(null);
   const rimLightRef = useRef(null);
   const spotLightRef = useRef(null);
+  const accentLightRef = useRef(null);
   const floorMatRef = useRef(null);
+  const floorGlowMatRef = useRef(null);
+  const ringMat1Ref = useRef(null);
+  const ringMat2Ref = useRef(null);
   const initializedRef = useRef(false);
+
+  const floorGlowTex = useMemo(() => createFloorGlowTexture(), []);
+  const targetAccent = activeAccent || themeConfig.accent;
 
   // Set initial colors/intensities once so subsequent theme/mode changes damp smoothly
   useEffect(() => {
@@ -23,7 +48,7 @@ function SceneEnvironment({ themeConfig, isLight }) {
     initializedRef.current = true;
 
     scene.background = new THREE.Color(themeConfig.bgHex);
-    scene.fog = new THREE.Fog(themeConfig.fogHex, 18, 52);
+    scene.fog = new THREE.Fog(themeConfig.fogHex, 14, 38);
 
     if (ambientLightRef.current) {
       ambientLightRef.current.intensity = isLight ? 2.0 : 1.1;
@@ -40,12 +65,26 @@ function SceneEnvironment({ themeConfig, isLight }) {
       spotLightRef.current.color.set(themeConfig.spotLight);
       spotLightRef.current.intensity = isLight ? 2.2 : 3.0;
     }
+    if (accentLightRef.current) {
+      accentLightRef.current.color.set(targetAccent);
+      accentLightRef.current.intensity = isLight ? 1.2 : 2.4;
+    }
     if (floorMatRef.current) {
       floorMatRef.current.color.set(themeConfig.floorColor);
       floorMatRef.current.roughness = themeConfig.roughness ?? (isLight ? 0.4 : 0.3);
       floorMatRef.current.metalness = themeConfig.metalness ?? (isLight ? 0.1 : 0.6);
     }
-  }, [scene, themeConfig, isLight]);
+    if (floorGlowMatRef.current) {
+      floorGlowMatRef.current.color.set(targetAccent);
+      floorGlowMatRef.current.opacity = isLight ? 0.12 : 0.2;
+    }
+    if (ringMat1Ref.current) {
+      ringMat1Ref.current.color.set(themeConfig.sparkle);
+    }
+    if (ringMat2Ref.current) {
+      ringMat2Ref.current.color.set(themeConfig.sparkle);
+    }
+  }, [scene, themeConfig, isLight, targetAccent]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -72,6 +111,10 @@ function SceneEnvironment({ themeConfig, isLight }) {
       easing.dampC(spotLightRef.current.color, themeConfig.spotLight, 0.25, dt);
       easing.damp(spotLightRef.current, 'intensity', isLight ? 2.2 : 3.0, 0.25, dt);
     }
+    if (accentLightRef.current) {
+      easing.dampC(accentLightRef.current.color, targetAccent, 0.25, dt);
+      easing.damp(accentLightRef.current, 'intensity', isLight ? 1.2 : 2.4, 0.25, dt);
+    }
     if (floorMatRef.current) {
       easing.dampC(floorMatRef.current.color, themeConfig.floorColor, 0.25, dt);
       easing.damp(
@@ -89,6 +132,16 @@ function SceneEnvironment({ themeConfig, isLight }) {
         dt
       );
     }
+    if (floorGlowMatRef.current) {
+      easing.dampC(floorGlowMatRef.current.color, targetAccent, 0.25, dt);
+      easing.damp(floorGlowMatRef.current, 'opacity', isLight ? 0.12 : 0.2, 0.25, dt);
+    }
+    if (ringMat1Ref.current) {
+      easing.dampC(ringMat1Ref.current.color, themeConfig.sparkle, 0.25, dt);
+    }
+    if (ringMat2Ref.current) {
+      easing.dampC(ringMat2Ref.current.color, themeConfig.sparkle, 0.25, dt);
+    }
   });
 
   return (
@@ -97,11 +150,46 @@ function SceneEnvironment({ themeConfig, isLight }) {
       <directionalLight ref={keyLightRef} position={[7, 8, 8]} />
       <directionalLight ref={rimLightRef} position={[-7, -4, 6]} />
       <spotLight ref={spotLightRef} position={[0, 10, 8]} angle={0.6} penumbra={1} />
+      <pointLight ref={accentLightRef} position={[0, 1.5, 5.2]} distance={18} decay={2} />
 
       {/* Studio Floor Bounce Plane */}
       <mesh position={[0, -3.8, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[70, 50]} />
+        <planeGeometry args={[80, 60]} />
         <meshStandardMaterial ref={floorMatRef} />
+      </mesh>
+
+      {/* Active Center Stage Floor Pool */}
+      {floorGlowTex && (
+        <mesh position={[0, -3.79, 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[14, 10]} />
+          <meshBasicMaterial
+            ref={floorGlowMatRef}
+            map={floorGlowTex}
+            transparent
+            opacity={0.18}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
+      {/* Subtle Architectural Floor Rings */}
+      <mesh position={[0, -3.785, -1.2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[5.4, 5.43, 96]} />
+        <meshBasicMaterial
+          ref={ringMat1Ref}
+          transparent
+          opacity={isLight ? 0.14 : 0.18}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, -3.785, -1.2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[8.8, 8.83, 96]} />
+        <meshBasicMaterial
+          ref={ringMat2Ref}
+          transparent
+          opacity={isLight ? 0.09 : 0.12}
+          depthWrite={false}
+        />
       </mesh>
     </>
   );
@@ -124,10 +212,14 @@ export default function Scene({
   setActiveIndex,
   onInspectProject,
   isModalOpen = false,
+  dragOffsetRef,
+  isDraggingRef,
+  wasDraggedRef,
 }) {
   const mode = portfolioData.mode || 'dark';
   const themeConfig = getActiveTheme(portfolioData.theme, mode);
   const isLight = mode === 'light';
+  const activeProject = portfolioData.projects?.[activeIndex];
 
   return (
     <Canvas
@@ -135,11 +227,15 @@ export default function Scene({
       camera={{ position: [0, 0, 14.5], fov: 32 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <SceneEnvironment themeConfig={themeConfig} isLight={isLight} />
+      <SceneEnvironment
+        themeConfig={themeConfig}
+        isLight={isLight}
+        activeAccent={activeProject?.accent}
+      />
 
       {/* Floating Sparkles */}
       <Sparkles
-        count={isLight ? 40 : 60}
+        count={isLight ? 45 : 65}
         scale={[24, 14, 12]}
         size={isLight ? 1.5 : 2}
         speed={0.25}
@@ -157,6 +253,9 @@ export default function Scene({
         isModalOpen={isModalOpen}
         themeConfig={themeConfig}
         mode={mode}
+        dragOffsetRef={dragOffsetRef}
+        isDraggingRef={isDraggingRef}
+        wasDraggedRef={wasDraggedRef}
       />
 
       {/* CRT scanline/vignette in dark mode */}

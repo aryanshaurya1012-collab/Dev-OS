@@ -102,6 +102,67 @@ export default function ProfileDrawer({ isOpen, onClose, portfolioData, mode = '
                       <span>{portfolioData.location}</span>
                     </div>
                   )}
+
+                  {/* Availability & Telemetry Strip */}
+                  <div className="grid grid-cols-3 gap-2.5 mt-5">
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        isLight
+                          ? 'bg-zinc-50 border-zinc-200'
+                          : 'bg-white/[0.03] border-white/10'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-500 font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Online
+                      </span>
+                      <span
+                        className={`text-xs font-sans font-semibold mt-1 block ${
+                          isLight ? 'text-zinc-900' : 'text-white'
+                        }`}
+                      >
+                        Available
+                      </span>
+                    </div>
+
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        isLight
+                          ? 'bg-zinc-50 border-zinc-200'
+                          : 'bg-white/[0.03] border-white/10'
+                      }`}
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold block">
+                        Works
+                      </span>
+                      <span
+                        className={`text-sm font-mono font-bold mt-1 block ${
+                          isLight ? 'text-zinc-950' : 'text-white'
+                        }`}
+                      >
+                        {String(portfolioData.projects?.length || 0).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        isLight
+                          ? 'bg-zinc-50 border-zinc-200'
+                          : 'bg-white/[0.03] border-white/10'
+                      }`}
+                    >
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold block">
+                        Stack
+                      </span>
+                      <span
+                        className={`text-sm font-mono font-bold mt-1 block ${
+                          isLight ? 'text-zinc-950' : 'text-white'
+                        }`}
+                      >
+                        {String(portfolioData.skills?.length || 0).padStart(2, '0')}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div

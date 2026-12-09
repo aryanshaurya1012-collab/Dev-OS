@@ -23,6 +23,7 @@ import {
   FileText,
   Sun,
   Moon,
+  Eye,
 } from 'lucide-react';
 import { THEMES, STARTER_TEMPLATES } from '../data/portfolio';
 
@@ -57,6 +58,7 @@ export default function EditorModal({
   onClose,
   portfolioData,
   setPortfolioData,
+  onFocusProject,
   onResetDefault,
   mode = 'dark',
 }) {
@@ -826,8 +828,23 @@ export default function EditorModal({
                               </div>
                             </div>
 
-                            {/* Actions: Edit toggle, Duplicate, Delete */}
+                            {/* Actions: Focus in 3D, Edit toggle, Duplicate, Delete */}
                             <div className="flex items-center gap-1.5 shrink-0">
+                              {onFocusProject && (
+                                <button
+                                  type="button"
+                                  onClick={() => onFocusProject(idx)}
+                                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                                    isLight
+                                      ? 'hover:bg-black/10 text-zinc-600 hover:text-black'
+                                      : 'hover:bg-white/10 text-zinc-400 hover:text-white'
+                                  }`}
+                                  title="Focus Card on 3D Stage"
+                                >
+                                  <Eye size={14} />
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() =>

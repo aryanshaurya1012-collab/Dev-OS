@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo } from 'react';
+import { useRef, useState, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -17,15 +17,48 @@ export default function ProjectCard3D({
   spacing = 5.5,
   onSelectProject,
   onInspectProject,
+  isModalOpen = false,
   themeConfig,
   mode = 'dark',
 }) {
   const groupRef = useRef(null);
   const backplateMatRef = useRef(null);
+  const cardMeshMatRef = useRef(null);
+  const meshHoveredRef = useRef(false);
+  const domHoveredRef = useRef(false);
+  const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const hoverFactorRef = useRef(0);
+  const currentTiltRef = useRef({ x: 0, y: 0 });
   const [hovered, setHovered] = useState(false);
-  const [localPointer, setLocalPointer] = useState({ x: 0, y: 0 });
 
   const isLight = mode === 'light';
+
+  const syncHoverState = () => {
+    const nextHovered = !isModalOpen && (meshHoveredRef.current || domHoveredRef.current);
+    setHovered(nextHovered);
+    document.body.style.cursor = nextHovered ? 'pointer' : 'auto';
+    if (!nextHovered) {
+      pointerTargetRef.current.x = 0;
+      pointerTargetRef.current.y = 0;
+    }
+  };
+
+  useEffect(() => {
+    if (isModalOpen) {
+      meshHoveredRef.current = false;
+      domHoveredRef.current = false;
+      pointerTargetRef.current.x = 0;
+      pointerTargetRef.current.y = 0;
+      setHovered(false);
+      document.body.style.cursor = 'auto';
+    }
+  }, [isModalOpen]);
+
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = 'auto';
+    };
+  }, []);
 
   // Parse tech stack into individual tags
   const techList = useMemo(() => {
@@ -41,38 +74,70 @@ export default function ProjectCard3D({
   useFrame((_state, delta) => {
     if (!groupRef.current) return;
 
+    const dt = Math.min(delta, 0.1);
+
     // Real-time continuous distance from active camera focus
     const currentIndex = smoothIndex?.current ?? 0;
     const dist = index - currentIndex;
     const absDist = Math.abs(dist);
     const isActive = absDist < 0.45;
+    const isHoverActive = hovered && !isModalOpen;
+
+    // Smooth hover lift, scale, and 3D parallax tilt
+    easing.damp(hoverFactorRef, 'current', isHoverActive ? 1 : 0, 0.14, dt);
+    const targetTiltX = isHoverActive ? pointerTargetRef.current.y * 0.14 : 0;
+    const targetTiltY = isHoverActive ? pointerTargetRef.current.x * -0.14 : 0;
+    easing.damp(currentTiltRef.current, 'x', targetTiltX, 0.14, dt);
+    easing.damp(currentTiltRef.current, 'y', targetTiltY, 0.14, dt);
 
     // Cylindrical curved 3D arch trajectory
     const targetX = dist * spacing;
     const baseZ = -Math.min(7.5, Math.pow(absDist, 1.15) * 1.8);
-    const hoverZ = hovered ? 0.35 : 0;
-    const targetZ = baseZ + hoverZ;
+    const targetZ = baseZ + hoverFactorRef.current * 0.35;
 
-    // Rotation: Arch curvature + Mouse hover 3D tilt
+    // Rotation: Arch curvature + damped hover 3D tilt
     const baseRotY = -Math.max(-0.55, Math.min(0.55, dist * 0.26));
-    const tiltX = hovered ? localPointer.y * 0.16 : 0;
-    const tiltY = hovered ? localPointer.x * -0.16 : 0;
 
     // Scale: Active center monolith commands focus
     const baseScale = Math.max(0.78, 1.0 - Math.min(1.2, absDist) * 0.16);
-    const targetScale = hovered ? baseScale * 1.03 : baseScale;
+    const targetScale = baseScale * (1 + hoverFactorRef.current * 0.03);
 
-    // Frame-perfect positioning: cards move in exact mathematical unison
+    // Frame-perfect positioning: arch moves in unison while hover tilts smoothly
     groupRef.current.position.set(targetX, 0, targetZ);
-    groupRef.current.rotation.set(tiltX, baseRotY + tiltY, 0);
+    groupRef.current.rotation.set(
+      currentTiltRef.current.x,
+      baseRotY + currentTiltRef.current.y,
+      0
+    );
     groupRef.current.scale.set(targetScale, targetScale, targetScale);
 
     // Glowing backplate opacity
     if (backplateMatRef.current) {
-      const glowTarget = isActive ? (isLight ? 0.3 : 0.45) : hovered ? 0.25 : 0.0;
-      easing.damp(backplateMatRef.current, 'opacity', glowTarget, 0.2, delta);
+      const glowTarget = isActive ? (isLight ? 0.3 : 0.45) : isHoverActive ? 0.25 : 0.0;
+      easing.damp(backplateMatRef.current, 'opacity', glowTarget, 0.2, dt);
+    }
+
+    // Smooth card bezel material transitions across theme / mode switches
+    if (cardMeshMatRef.current) {
+      const targetColor = isLight ? '#ffffff' : themeConfig?.cardMeshColor || '#221d2d';
+      const targetMetalness = themeConfig?.cardMetalness ?? (isLight ? 0.1 : 0.7);
+      const targetRoughness = themeConfig?.cardRoughness ?? (isLight ? 0.3 : 0.25);
+      easing.dampC(cardMeshMatRef.current.color, targetColor, 0.25, dt);
+      easing.damp(cardMeshMatRef.current, 'metalness', targetMetalness, 0.25, dt);
+      easing.damp(cardMeshMatRef.current, 'roughness', targetRoughness, 0.25, dt);
     }
   });
+
+  const handleCardClick = (e) => {
+    e.stopPropagation();
+    const currentIndex = smoothIndex?.current ?? 0;
+    const dist = Math.abs(index - currentIndex);
+    if (dist < 0.45) {
+      onInspectProject(project);
+    } else {
+      onSelectProject(index);
+    }
+  };
 
   return (
     <group ref={groupRef}>
@@ -91,35 +156,24 @@ export default function ProjectCard3D({
         geometry={BOX_GEOMETRY}
         onPointerOver={(e) => {
           e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
+          meshHoveredRef.current = true;
+          syncHoverState();
         }}
         onPointerMove={(e) => {
           e.stopPropagation();
-          if (e.point && groupRef.current) {
-            setLocalPointer({
-              x: Math.max(-1, Math.min(1, (e.uv ? e.uv.x - 0.5 : 0) * 2)),
-              y: Math.max(-1, Math.min(1, (e.uv ? e.uv.y - 0.5 : 0) * 2)),
-            });
+          if (e.uv && !isModalOpen) {
+            pointerTargetRef.current.x = Math.max(-1, Math.min(1, (e.uv.x - 0.5) * 2));
+            pointerTargetRef.current.y = Math.max(-1, Math.min(1, (e.uv.y - 0.5) * 2));
           }
         }}
         onPointerOut={() => {
-          setHovered(false);
-          setLocalPointer({ x: 0, y: 0 });
-          document.body.style.cursor = 'auto';
+          meshHoveredRef.current = false;
+          syncHoverState();
         }}
-        onClick={(e) => {
-          e.stopPropagation();
-          const currentIndex = smoothIndex?.current ?? 0;
-          const dist = Math.abs(index - currentIndex);
-          if (dist < 0.45) {
-            onInspectProject(project);
-          } else {
-            onSelectProject(index);
-          }
-        }}
+        onClick={handleCardClick}
       >
         <meshStandardMaterial
+          ref={cardMeshMatRef}
           color={isLight ? '#ffffff' : themeConfig?.cardMeshColor || '#221d2d'}
           metalness={themeConfig?.cardMetalness ?? (isLight ? 0.1 : 0.7)}
           roughness={themeConfig?.cardRoughness ?? (isLight ? 0.3 : 0.25)}
@@ -132,25 +186,34 @@ export default function ProjectCard3D({
         distanceFactor={5.0}
         position={[0, 0, 0.11]}
         center
-        style={{ pointerEvents: 'auto' }}
+        style={{ pointerEvents: isModalOpen ? 'none' : 'auto' }}
       >
         <div
-          onClick={(e) => {
-            e.stopPropagation();
-            const currentIndex = smoothIndex?.current ?? 0;
-            const dist = Math.abs(index - currentIndex);
-            if (dist < 0.45) {
-              onInspectProject(project);
-            } else {
-              onSelectProject(index);
+          onPointerEnter={() => {
+            domHoveredRef.current = true;
+            syncHoverState();
+          }}
+          onPointerMove={(e) => {
+            if (isModalOpen) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+              const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+              const ny = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
+              pointerTargetRef.current.x = Math.max(-1, Math.min(1, nx));
+              pointerTargetRef.current.y = Math.max(-1, Math.min(1, ny));
             }
           }}
-          className={`w-[350px] h-[460px] rounded-2xl p-6 flex flex-col justify-between select-none cursor-pointer transition-all duration-300 relative overflow-hidden backdrop-blur-xl border ${
+          onPointerLeave={() => {
+            domHoveredRef.current = false;
+            syncHoverState();
+          }}
+          onClick={handleCardClick}
+          className={`w-[350px] h-[460px] rounded-2xl p-6 flex flex-col justify-between select-none cursor-pointer transition-[background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden border ${
             isLight
               ? 'bg-white border-zinc-300 text-zinc-950 shadow-[0_20px_50px_rgba(0,0,0,0.18)]'
-              : 'bg-[#0a080e]/95 border-white/20 text-white shadow-[0_25px_60px_rgba(0,0,0,0.85)]'
+              : 'bg-[#0a080e] border-white/20 text-white shadow-[0_25px_60px_rgba(0,0,0,0.85)]'
           } ${
-            hovered
+            hovered && !isModalOpen
               ? isLight
                 ? 'shadow-[0_0_35px_rgba(0,0,0,0.22)]'
                 : 'shadow-[0_0_40px_rgba(255,255,255,0.2)]'

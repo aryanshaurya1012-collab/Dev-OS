@@ -368,17 +368,16 @@ export default function EditorModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 transition-colors duration-300 ${
-            isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/85 backdrop-blur-2xl'
-          }`}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="absolute inset-0 -z-10 cursor-pointer"
+            className={`absolute inset-0 cursor-pointer ${
+              isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/85 backdrop-blur-2xl'
+            }`}
           />
 
           <motion.div
@@ -386,7 +385,7 @@ export default function EditorModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 15 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`w-[95vw] max-w-5xl h-[88vh] border rounded-3xl p-5 sm:p-8 shadow-2xl font-sans flex flex-col justify-between overflow-hidden select-none relative ${
+            className={`relative z-10 w-[95vw] max-w-5xl h-[88vh] border rounded-3xl p-5 sm:p-8 shadow-2xl font-sans flex flex-col justify-between overflow-hidden select-none ${
               isLight
                 ? 'bg-white border-zinc-200 text-zinc-950 shadow-[0_25px_70px_rgba(0,0,0,0.18)]'
                 : 'bg-[#0d0a12] border-white/20 text-[#e0e0e0] shadow-2xl'
@@ -398,17 +397,19 @@ export default function EditorModal({
             }}
           >
             {/* Toast Alert */}
-            {toastMsg && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="absolute top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-mono border border-white/20 shadow-xl flex items-center gap-2"
-              >
-                <Sparkles size={13} className="text-amber-400" />
-                <span>{toastMsg}</span>
-              </motion.div>
-            )}
+            <AnimatePresence>
+              {toastMsg && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="absolute top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-mono border border-white/20 shadow-xl flex items-center gap-2"
+                >
+                  <Sparkles size={13} className="text-amber-400" />
+                  <span>{toastMsg}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Studio Header */}
             <div
@@ -587,17 +588,22 @@ export default function EditorModal({
                   </div>
 
                   {/* Add New Project Form */}
-                  {showAddProject && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className={`p-5 rounded-2xl border space-y-4 shadow-xl ${
-                        isLight
-                          ? 'bg-black/[0.02] border-black/15'
-                          : 'bg-[#150f1e] border-white/20'
-                      }`}
-                    >
+                  <AnimatePresence>
+                    {showAddProject && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          className={`p-5 rounded-2xl border space-y-4 shadow-xl ${
+                            isLight
+                              ? 'bg-black/[0.02] border-black/15'
+                              : 'bg-[#150f1e] border-white/20'
+                          }`}
+                        >
                       <div className="flex items-center justify-between border-b pb-3 border-current/10">
                         <span className="font-mono text-xs uppercase font-bold text-amber-500">
                           Create New Monolith Card
@@ -754,8 +760,10 @@ export default function EditorModal({
                           Mount Card to 3D Matrix
                         </button>
                       </div>
-                    </motion.div>
-                  )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {/* Existing Projects List with In-Place Edit */}
                   <div className="space-y-3">

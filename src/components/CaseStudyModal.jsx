@@ -1,9 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ExternalLink, Code2, CheckCircle2 } from 'lucide-react';
 
 export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark' }) {
   const isLight = mode === 'light';
+  const lastProjectRef = useRef(project);
+  if (project) {
+    lastProjectRef.current = project;
+  }
+  const activeProject = project || lastProjectRef.current;
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -13,24 +18,21 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!project) return null;
-
-  const techList = Array.isArray(project.tech) ? project.tech : [];
+  const techList = Array.isArray(activeProject?.tech) ? activeProject.tech : [];
 
   return (
     <AnimatePresence>
-      {isOpen && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 transition-colors duration-300 ${
-            isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/80 backdrop-blur-2xl'
-          }`}
-        >
+      {isOpen && activeProject && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="absolute inset-0 -z-10 cursor-pointer"
+            className={`absolute inset-0 cursor-pointer ${
+              isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/80 backdrop-blur-2xl'
+            }`}
           />
 
           <motion.div
@@ -38,7 +40,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`w-full max-w-2xl max-h-[85vh] overflow-y-auto border rounded-3xl p-7 sm:p-10 shadow-2xl font-sans relative select-none ${
+            className={`relative z-10 w-full max-w-2xl max-h-[85vh] overflow-y-auto border rounded-3xl p-7 sm:p-10 shadow-2xl font-sans select-none ${
               isLight
                 ? 'bg-white border-zinc-200 text-zinc-950 shadow-[0_25px_70px_rgba(0,0,0,0.18)]'
                 : 'bg-[#0d0a12] border-white/20 text-[#e0e0e0] shadow-2xl'
@@ -48,8 +50,8 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
               backgroundColor: isLight ? '#ffffff' : '#0d0a12',
               color: isLight ? '#09090b' : '#f4f4f5',
               boxShadow: isLight
-                ? `0 25px 70px -10px ${project.accent}30`
-                : `0 25px 70px -10px ${project.accent}40`,
+                ? `0 25px 70px -10px ${activeProject.accent}30`
+                : `0 25px 70px -10px ${activeProject.accent}40`,
             }}
           >
             {/* Header */}
@@ -62,19 +64,19 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                 <span
                   className="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider border"
                   style={{
-                    backgroundColor: `${project.accent}20`,
-                    borderColor: `${project.accent}60`,
-                    color: isLight ? '#000000' : project.accent || '#f59e0b',
+                    backgroundColor: `${activeProject.accent}20`,
+                    borderColor: `${activeProject.accent}60`,
+                    color: isLight ? '#000000' : activeProject.accent || '#f59e0b',
                   }}
                 >
-                  {project.category || 'CASE STUDY'}
+                  {activeProject.category || 'CASE STUDY'}
                 </span>
                 <span
                   className={`font-mono text-xs font-bold ${
                     isLight ? 'text-zinc-700' : 'text-zinc-500'
                   }`}
                 >
-                  {project.year || '2026'}
+                  {activeProject.year || '2026'}
                 </span>
               </div>
 
@@ -99,7 +101,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                   isLight ? 'text-zinc-950 font-medium' : 'text-white'
                 }`}
               >
-                {project.title}
+                {activeProject.title}
               </h2>
 
               <p
@@ -107,7 +109,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                   isLight ? 'text-zinc-800' : 'text-zinc-300'
                 }`}
               >
-                {project.description}
+                {activeProject.description}
               </p>
             </div>
 
@@ -125,7 +127,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                 Architecture &amp; Key Innovations
               </h4>
               <div className="space-y-3 font-sans text-xs sm:text-sm">
-                {(project.highlights || [
+                {(activeProject.highlights || [
                   'High-performance real-time rendering architecture designed for 60+ FPS fidelity.',
                   'Zero-latency state synchronization with reactive physical material pipelines.',
                   'Modular design system with strict type safety and accessible interaction layers.',
@@ -141,7 +143,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                     <CheckCircle2
                       size={16}
                       className="shrink-0 mt-0.5"
-                      style={{ color: project.accent || '#f59e0b' }}
+                      style={{ color: activeProject.accent || '#f59e0b' }}
                     />
                     <span>{highlight}</span>
                   </div>
@@ -184,9 +186,9 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                 isLight ? 'border-zinc-200' : 'border-white/10'
               }`}
             >
-              {project.liveUrl && (
+              {activeProject.liveUrl && (
                 <a
-                  href={project.liveUrl}
+                  href={activeProject.liveUrl}
                   target="_blank"
                   rel="noreferrer"
                   className={`flex-1 py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
@@ -200,9 +202,9 @@ export default function CaseStudyModal({ project, isOpen, onClose, mode = 'dark'
                 </a>
               )}
 
-              {project.sourceUrl && (
+              {activeProject.sourceUrl && (
                 <a
-                  href={project.sourceUrl}
+                  href={activeProject.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
                   className={`flex-1 py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 cursor-pointer ${

@@ -15,7 +15,8 @@ export default function ProjectGallery({
   const smoothIndex = useRef(activeIndex);
 
   useFrame((_, delta) => {
-    easing.damp(smoothIndex, 'current', activeIndex, 0.22, delta);
+    const dt = Math.min(delta, 0.1);
+    easing.damp(smoothIndex, 'current', activeIndex, 0.22, dt);
   });
 
   if (!projects.length) return null;
@@ -33,6 +34,7 @@ export default function ProjectGallery({
           spacing={5.5}
           onSelectProject={setActiveIndex}
           onInspectProject={onInspectProject}
+          isModalOpen={isModalOpen}
           themeConfig={themeConfig}
           mode={mode}
         />

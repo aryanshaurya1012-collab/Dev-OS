@@ -16,18 +16,17 @@ export default function ProfileDrawer({ isOpen, onClose, portfolioData, mode = '
   return (
     <AnimatePresence>
       {isOpen && (
-        <div
-          className={`fixed inset-0 z-50 flex justify-end transition-colors duration-300 ${
-            isLight ? 'bg-black/35 backdrop-blur-sm' : 'bg-black/60 backdrop-blur-md'
-          }`}
-        >
+        <div className="fixed inset-0 z-50 flex justify-end">
           {/* Backdrop Dismiss */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="absolute inset-0 cursor-pointer"
+            className={`absolute inset-0 cursor-pointer ${
+              isLight ? 'bg-black/35 backdrop-blur-sm' : 'bg-black/60 backdrop-blur-md'
+            }`}
           />
 
           {/* Slide-Over Drawer */}

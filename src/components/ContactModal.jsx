@@ -43,17 +43,16 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
   return (
     <AnimatePresence>
       {isOpen && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-colors duration-300 ${
-            isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/80 backdrop-blur-xl'
-          }`}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="absolute inset-0 -z-10 cursor-pointer"
+            className={`absolute inset-0 cursor-pointer ${
+              isLight ? 'bg-black/40 backdrop-blur-md' : 'bg-black/80 backdrop-blur-xl'
+            }`}
           />
 
           <motion.div
@@ -61,7 +60,7 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 15 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`w-full max-w-lg border rounded-2xl p-7 sm:p-10 shadow-2xl font-sans relative select-none ${
+            className={`relative z-10 w-full max-w-lg border rounded-2xl p-7 sm:p-10 shadow-2xl font-sans select-none ${
               isLight
                 ? 'bg-white border-zinc-200 text-zinc-950 shadow-[0_25px_70px_rgba(0,0,0,0.18)]'
                 : 'bg-[#0e0b14] border-white/15 text-[#e0e0e0] shadow-2xl'

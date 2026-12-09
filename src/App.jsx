@@ -243,6 +243,7 @@ export default function App() {
               setIsContactOpen(false);
               setInspectedProject(null);
               setIsEditorOpen(false);
+              setActiveIndex(0);
             }}
             className={`transition cursor-pointer ${
               isLight ? 'text-zinc-950 hover:text-black font-bold' : 'hover:text-white'

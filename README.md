@@ -1,68 +1,88 @@
-# 🌐 Dev-OS: High-Contrast Cinematic 3D Engine
+# Dev-OS: Cinematic 3D Portfolio Engine
 
-Dev-OS is an Awwwards-inspired 3D WebGL portfolio and SaaS engine built with **React 18, Three.js, React Three Fiber, Drei, and Tailwind CSS**.
+Dev-OS is an interactive 3D WebGL portfolio showcase and live studio configurator built with **React 18, Vite 6, Three.js, React Three Fiber, Drei, Framer Motion, and Tailwind CSS**.
 
-Directly inspired by **Arc Marumo**, this edition eliminates low-contrast pitfalls and delivers high-contrast physical monoliths, interactive cylindrical arch kinematics, mouse-orbit camera rigs, and a full SaaS studio configurator.
-
----
-
-## ⚡ Core Architecture Innovations
-
-### 1. High-Contrast Atmosphere & Studio Lighting
-- **Atmospheric Canvas**: Replaced flat `#050505` with rich Midnight Obsidian & Warm Espresso radial gradients (`#120e16` to `#09070b`).
-- **Volumetric Depth Fog**: Soft background fog (`#0d0a12`, near `12`, far `28`) allowing distant cards to gracefully recede.
-- **3-Point Lighting Matrix**:
-  - Warm Amber Key Light (`#ff7e47`, intensity `3.5`) at `[8, 6, 8]`
-  - Electric Indigo Rim Light (`#6366f1`, intensity `4.0`) at `[-8, -5, 5]`
-  - Overhead Champagne Spotlight (`#fde68a`, intensity `2.5`)
-  - Ambient Fill (`#ffffff`, intensity `0.85`)
-- **Reflective Studio Floor Plane**: Subtly catches bottom light bounce below the floating cards.
-- **Tactile Floating Particles**: Ambient sparkles (`@react-three/drei`) for dimensional depth.
-
-### 2. Cylindrical 3D Arch Trajectory & Camera Rig
-- **Zero-Offset Centering**: Project 0 starts dead-center at `[0, 0, 0]` on initial load.
-- **Curved Arch Kinematics**: As cards move away from the center (`dist = index - currentIndex`), they push back in Z (`z = -|dist| * 2.2`) and angle inward toward the viewer (`rotY = -dist * 0.28`).
-- **Mouse-Orbit Camera Rig**: Cursor movement gently tilts the camera view (`pointer.x * 0.6`, `pointer.y * 0.4`) with smooth mathematical easing.
-- **3D Card Hover Tilt**: Hovering any card dynamically tilts the monolith toward the pointer in 3D space with a `+0.6` Z-depth forward push.
-
-### 3. Massive Physical Monoliths & Editorial Proportions
-- **Physical Monolith**: `<boxGeometry args={[4.4, 6.0, 0.22]} />` with metallic bronze/champagne sleeve.
-- **Glowing Backplate**: Custom glowing plane (`args={[4.6, 6.2]}`) highlighting the active center project.
-- **Full Viewport Presence**: Scaled with `distanceFactor={5.2}` and `w-[380px] h-[520px]` so the active card commands 60%+ of vertical screen real estate.
-- **Unique Per-Project Aromas**: Custom color accents & gradients (Amber, Rose, Emerald, Royal Indigo).
-- **Direct Case Study Integration**: Clicking an active card or clicking `"Explore Case Study ↗"` launches an executive showcase modal.
-
-### 4. Interactive HUD, Navigation & SaaS Studio
-- **Working Top Navigation**:
-  - `WORK`: Smoothly glides carousel back to Project 0.
-  - `PROFILE`: Slides out the Bio, Technical Stack & Social Network Drawer.
-  - `CONTACT`: Launches the Direct Connect Dispatch Modal.
-  - `PALETTE`: Cycles live 3D theme atmospheres (`Amber Noir`, `Crimson Velvet`, `Emerald Matrix`, `Royal Obsidian`).
-- **Bottom Carousel Controller**: `← PREV` / `NEXT →` arrows, progress indicator (`01 // 04`), and clickable navigation dots.
-- **Scroll Isolation Lock**: Automatically suspends canvas scroll capture whenever any modal is open.
-- **LocalStorage Persistence Engine**: Auto-syncs portfolio changes to `localStorage` (`devos_portfolio_v2`) with a one-click Reset to Defaults option.
-- **1-Click Export**: Copy configuration bundle to clipboard with instant feedback toast and download `.json` files.
+It combines chamfered 3D project monoliths arranged along a cylindrical arch with dual-mode themes, keyboard-first navigation, shareable URL deep links, and an in-app Portfolio Maker Studio persisted to `localStorage`.
 
 ---
 
-## 🛠 Tech Stack
+## Core Architecture & Features
 
-- **Framework**: React 18 + Vite
-- **3D & Canvas**: Three.js, `@react-three/fiber`, `@react-three/drei`
-- **Post-Processing**: `@react-three/postprocessing` (Crisp optical Vignette & ultra-fine Film Grain)
-- **Mathematical Physics**: `maath/easing`
-- **Animations**: `framer-motion`
-- **Icons**: `lucide-react`
-- **Styling**: Tailwind CSS, Playfair Display & Inter Typography
+### 1. Themes, Atmosphere & Lighting
+- **5 Dual-Mode Themes** (`Dark` & `Light` modes defined in `src/data/portfolio.js`):
+  - **Wine Maroon (Gloss)** (`wine`)
+  - **Deep Sapphire (Gloss)** (`sapphire`)
+  - **Golden Amber (Gloss)** (`amber`)
+  - **Silk Beige (Matte)** (`cashmere`)
+  - **Rose Pink (Satin)** (`rose`)
+- **Backward Compatibility**: `LEGACY_MAP` in `getActiveTheme()` transparently resolves legacy theme IDs (`obsidian` → `wine`, `cobalt` → `sapphire`, `emerald` → `cashmere`) from older saved configs, JSON imports, or URL hashes.
+- **Light / Dark Mode Toggle** (`M` key or header toggle) with smoothly damped transitions via `maath/easing` across `scene.background`, `scene.fog` (`14`–`38`), lights, and studio floor properties.
+- **Studio Lighting & Stage Details**:
+  - Ambient fill, warm/accent directional key & rim lights, overhead spotlight, and an active-project accent `pointLight`.
+  - Reflective studio floor plane with a radial center glow pool, two subtle concentric architectural floor rings, and floating `Sparkles`.
+  - Dark-mode optical post-processing (`CRTEffect`) combining subtle film `Noise` and `Vignette` via `@react-three/postprocessing`.
+
+### 2. 3D Monoliths & Stage Kinematics
+- **Chamfered Physical Monoliths**: Shared rounded `ExtrudeGeometry` bezel (`4.48 × 5.86`, beveled rim) paired with a soft radial glowing backplate (`5.6 × 6.9`) and grounded floor shadow (`4.8 × 2.4`).
+- **Editorial HTML Card Overlay**: `<Html transform distanceFactor={5.0}>` rendering `350×460px` interactive cards supporting:
+  - Zero-padded indices (`01 // 05`), category badge, year, title, description, tech pills, and **Explore Case Study** CTA.
+  - Optional `coverImage` (with graceful `onError` fallback), optional highlight `metric` badge, and generative per-card SVG `NodeMotif` telemetry strips.
+- **Curved Arch Trajectory & Camera Rig**:
+  - Cards recede smoothly along a cylindrical arch in Z and angle inward toward the viewer.
+  - Responsive aspect-ratio `CameraRig` (`fov: 32`) pulls back on narrow portrait viewports (`z = 21.0` / `17.5`) vs. desktop (`z = 14.5`).
+  - Smooth mouse-orbit camera parallax, damped 3D hover tilt & Z-lift unified across both the WebGL mesh and DOM card surface, and subtle vertical breathing float.
+  - Respects `prefers-reduced-motion` (disables breathing float and parallax tilt when enabled) and announces active project changes via an `aria-live="polite"` region.
+
+### 3. Navigation, HUD & Controls
+- **Carousel Navigation**:
+  - Mouse wheel / trackpad horizontal or vertical scroll
+  - Horizontal pointer drag-to-scrub with release snapping (and click-vs-drag suppression)
+  - Touch swipe gestures on mobile
+  - Clicking any side card, gallery dot, or the bottom `←` / `→` buttons
+- **Keyboard Shortcuts**:
+  - `←` / `→` (or `↑` / `↓`): Previous / next project
+  - `1`–`9`: Jump directly to a project by position
+  - `Space` / `Enter`: Open the active project's Case Study modal
+  - `⌘K` / `Ctrl+K` / `/`: Open the searchable **Command Palette**
+  - `M`: Toggle Light / Dark mode
+  - `P`: Open Profile Drawer
+  - `C`: Open Direct Contact modal
+  - `E`: Open Portfolio Maker Studio
+  - `Esc`: Close any open modal, drawer, or palette
+- **HUD Extras**:
+  - **Auto-Showcase** play/pause toggle in the bottom `GALLERY` bar (`4.5s` cadence, auto-pauses on hover, drag, manual navigation, or open modals).
+  - **Case Study Stepper**: `Prev Study` / `Next Study` navigation (`←`/`→`), cover preview, metric chip, and **Share** button copying the project brief + deep link.
+  - **URL Hash Deep-Linking**: Automatically syncs and restores `#project=<id>&theme=<theme>&mode=<dark|light>` via `window.history.replaceState`.
+
+### 4. SaaS Portfolio Maker Studio & Persistence
+- **LocalStorage Persistence**: Automatically saves customizations under `devos_showcase_v4`, with a 2-step **Confirm Reset?** guard to restore defaults.
+- **7 Studio Tabs** (lazy-loaded modal):
+  1. **Profile**: Name, role, location, and bio/manifesto.
+  2. **Projects**: Full CRUD (add, inline edit, duplicate, reorder, delete, focus card in 3D), plus optional highlight metric, cover image URL, architectural highlights, live URL, and source URL.
+  3. **Skills**: Add/remove custom skills with quick-add presets.
+  4. **Socials**: GitHub, LinkedIn, X/Twitter, direct email, and an optional **Contact Form Endpoint** (e.g., Formspree or JSON webhook). When set, the Contact modal submits a real `POST` request with loading and inline error/success handling; when left blank, it honestly opens the visitor's pre-filled `mailto:` client alongside a **Copy Message** button.
+  5. **Theme & Style**: Toggle Dark / Light mode and pick from the 5 atmosphere themes.
+  6. **Starter Presets**: 4 one-click archetypes (`Creative Developer & WebGL`, `Web3 & Protocol Architect`, `Generative AI & Agent Builder`, `Design Technologist & Architect`).
+  7. **Import / Export**: Copy JSON bundle, download `.json`, export `portfolio-config.js`, or import via file upload / pasted JSON (legacy theme IDs are normalized automatically).
 
 ---
 
-## 🚀 Quick Start
+## Tech Stack
+
+- **Framework**: React 18 + Vite 6 (lazy-loaded `CommandPalette` & `EditorModal`, `manualChunks` splitting React, motion/icons, and Three.js bundles)
+- **3D & Post-Processing**: Three.js, `@react-three/fiber`, `@react-three/drei`, `@react-three/postprocessing`
+- **Physics / Easing**: `maath/easing`
+- **Motion & Icons**: `framer-motion`, `lucide-react`
+- **Styling**: Tailwind CSS 3 (`Playfair Display`, `Inter`, monospace accents)
+
+---
+
+## Quick Start
 
 ```bash
-# Clone repository
-git clone <your-repo>
-cd devfolio
+# Clone the repository
+git clone <your-repo-url>
+cd dev-os
 
 # Install dependencies
 npm install
@@ -70,16 +90,16 @@ npm install
 # Start development server
 npm run dev
 
-# Compile production bundle
+# Build production bundle
 npm run build
+
+# Preview production build locally
+npm run preview
 ```
 
 ---
 
-## 🕹 Usage Guide
+## Configuration Notes
 
-1. **Navigate the 3D Matrix**: Use your mouse wheel, drag horizontally, click side cards, or use the bottom `← PREV` / `NEXT →` HUD buttons.
-2. **Inspect Case Studies**: Click on any active center card or the **Explore Case Study** button to view architecture and live links.
-3. **Open SaaS Studio**: Click the **Edit Portfolio** button in the bottom controller HUD to customize projects, themes, identity, and download the JSON bundle.
-4. **View Profile**: Click **Profile** in the top navigation bar to open the slide-over drawer.
-5. **Cycle Theme Aromas**: Click the palette icon in the top header to dynamically shift the 3D lighting atmosphere between Amber, Crimson, Emerald, and Obsidian.
+- **Default Content**: Edit `src/data/portfolio.js` (or export `portfolio-config.js` from the Studio) to replace the default placeholder profile and projects.
+- **Contact Form Delivery**: Set `socials.contactEndpoint` in `src/data/portfolio.js` or inside **Studio → Socials** to enable HTTP `POST` delivery (`{ topic, email, message }`). Leaving it empty keeps static deployments fully functional using the visitor's mail app.

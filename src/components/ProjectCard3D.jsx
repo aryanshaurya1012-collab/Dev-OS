@@ -108,7 +108,6 @@ export default function ProjectCard3D({
   const shadowMatRef = useRef(null);
   const backplateMatRef = useRef(null);
   const domHoveredRef = useRef(false);
-  const pointerTargetRef = useRef({ x: 0, y: 0 });
   const hoverFactorRef = useRef(0);
   const currentTiltRef = useRef({ x: 0, y: 0 });
   const [hovered, setHovered] = useState(false);
@@ -128,17 +127,11 @@ export default function ProjectCard3D({
     setHovered(nextHovered);
     onHoverChange?.(nextHovered);
     document.body.style.cursor = nextHovered ? 'pointer' : 'auto';
-    if (!nextHovered) {
-      pointerTargetRef.current.x = 0;
-      pointerTargetRef.current.y = 0;
-    }
   };
 
   useEffect(() => {
     if (isModalOpen) {
       domHoveredRef.current = false;
-      pointerTargetRef.current.x = 0;
-      pointerTargetRef.current.y = 0;
       setHovered(false);
       onHoverChange?.(false);
       document.body.style.cursor = 'auto';
@@ -174,13 +167,14 @@ export default function ProjectCard3D({
     const isActive = absDist < 0.45;
     const isHoverActive = hovered && !isModalOpen;
 
-    // Smooth hover lift, scale, and 3D parallax tilt
-    easing.damp(hoverFactorRef, 'current', isHoverActive ? 1 : 0, 0.14, dt);
-    const tiltStrength = reducedMotion ? 0 : 0.14;
-    const targetTiltX = isHoverActive ? pointerTargetRef.current.y * tiltStrength : 0;
-    const targetTiltY = isHoverActive ? pointerTargetRef.current.x * -tiltStrength : 0;
-    easing.damp(currentTiltRef.current, 'x', targetTiltX, 0.14, dt);
-    easing.damp(currentTiltRef.current, 'y', targetTiltY, 0.14, dt);
+    // Smooth hover lift, scale, and restrained 3D tilt (active card only)
+    easing.damp(hoverFactorRef, 'current', isHoverActive ? 1 : 0, 0.16, dt);
+    const isActiveTilt = isActive && isHoverActive;
+    const tiltStrength = reducedMotion ? 0 : 0.08;
+    const targetTiltX = isActiveTilt ? state.pointer.y * tiltStrength : 0;
+    const targetTiltY = isActiveTilt ? state.pointer.x * -tiltStrength : 0;
+    easing.damp(currentTiltRef.current, 'x', targetTiltX, 0.2, dt);
+    easing.damp(currentTiltRef.current, 'y', targetTiltY, 0.2, dt);
 
     // Subtle organic breathing float (disabled if prefers-reduced-motion)
     const floatY = reducedMotion
@@ -189,17 +183,19 @@ export default function ProjectCard3D({
         0.045 *
         (1 - hoverFactorRef.current * 0.65);
 
-    // Cylindrical curved 3D arch trajectory
+    // Cylindrical curved 3D arch trajectory (steady lift on side cards, stronger on active)
     const targetX = dist * spacing;
     const baseZ = -Math.min(7.5, Math.pow(absDist, 1.15) * 1.8);
-    const targetZ = baseZ + hoverFactorRef.current * 0.35;
+    const zLift = isActive ? 0.35 : 0.22;
+    const targetZ = baseZ + hoverFactorRef.current * zLift;
 
-    // Rotation: Arch curvature + damped hover 3D tilt
-    const baseRotY = -Math.max(-0.55, Math.min(0.55, dist * 0.26));
+    // Softened arch yaw angle keeps 3D curvature without steep perspective smearing
+    const baseRotY = -Math.max(-0.38, Math.min(0.38, dist * 0.19));
 
     // Scale: Active center monolith commands focus
     const baseScale = Math.max(0.78, 1.0 - Math.min(1.2, absDist) * 0.16);
-    const targetScale = baseScale * (1 + hoverFactorRef.current * 0.03);
+    const scaleBoost = isActive ? 0.03 : 0.02;
+    const targetScale = baseScale * (1 + hoverFactorRef.current * scaleBoost);
 
     // Frame-perfect positioning: arch moves in unison while hover tilts smoothly
     groupRef.current.position.set(targetX, floatY, targetZ);
@@ -275,10 +271,10 @@ export default function ProjectCard3D({
           />
         </mesh>
 
-        {/* Editorial HTML Card with Integrated Chamfered CSS3D Bezel */}
+        {/* Editorial HTML Card with Supersampled Integrated Chamfered CSS3D Bezel */}
         <Html
           transform
-          distanceFactor={5.0}
+          distanceFactor={4.1}
           position={[0, 0, 0]}
           center
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto' }}
@@ -288,22 +284,12 @@ export default function ProjectCard3D({
               domHoveredRef.current = true;
               syncHoverState();
             }}
-            onPointerMove={(e) => {
-              if (isModalOpen) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              if (rect.width > 0 && rect.height > 0) {
-                const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-                const ny = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
-                pointerTargetRef.current.x = Math.max(-1, Math.min(1, nx));
-                pointerTargetRef.current.y = Math.max(-1, Math.min(1, ny));
-              }
-            }}
             onPointerLeave={() => {
               domHoveredRef.current = false;
               syncHoverState();
             }}
             onClick={handleCardClick}
-            className={`p-[6px] rounded-[22px] border cursor-pointer select-none transition-[background-color,border-color,box-shadow] duration-300 ${
+            className={`p-[6px] rounded-[22px] border cursor-pointer select-none antialiased transition-[background-color,border-color,box-shadow] duration-300 ${
               isLight
                 ? 'bg-white/95 border-zinc-200/90 shadow-[0_18px_45px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.06)]'
                 : 'border-white/15 shadow-[0_28px_70px_rgba(0,0,0,0.85)]'
@@ -314,18 +300,21 @@ export default function ProjectCard3D({
                   : 'shadow-[0_32px_80px_rgba(0,0,0,0.9),0_0_36px_rgba(255,255,255,0.14)] border-white/25'
                 : ''
             }`}
-            style={
-              isLight
-                ? undefined
+            style={{
+              backfaceVisibility: 'hidden',
+              WebkitFontSmoothing: 'antialiased',
+              textRendering: 'optimizeLegibility',
+              ...(isLight
+                ? {}
                 : {
                     backgroundColor: themeConfig?.cardMeshColor || '#1c1626',
                     backgroundImage:
                       'linear-gradient(145deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 45%, rgba(0,0,0,0.28) 100%)',
-                  }
-            }
+                  }),
+            }}
           >
             <div
-              className={`w-[350px] h-[460px] rounded-2xl p-6 flex flex-col justify-between transition-[background-color,border-color,color] duration-300 relative overflow-hidden border ${
+              className={`w-[420px] h-[548px] rounded-2xl p-7 flex flex-col justify-between transition-[background-color,border-color,color] duration-300 relative overflow-hidden border antialiased ${
                 isLight
                   ? 'bg-white border-zinc-200/80 text-zinc-950'
                   : 'bg-[#0a080e] border-white/10 text-white'
@@ -359,7 +348,7 @@ export default function ProjectCard3D({
 
                 <div className="flex items-center gap-2">
                   <span
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-sans font-bold tracking-wider uppercase border"
+                    className="px-2.5 py-0.5 rounded-full text-[11px] font-sans font-bold tracking-wider uppercase border"
                     style={{
                       backgroundColor: isLight ? `${project.accent}25` : `${project.accent}18`,
                       borderColor: isLight ? `${project.accent}80` : `${project.accent}45`,
@@ -381,7 +370,7 @@ export default function ProjectCard3D({
 
               {/* Display Typography */}
               <h2
-                className={`font-serif text-4xl sm:text-5xl tracking-tight leading-none mb-3 ${
+                className={`font-serif text-5xl tracking-tight leading-none mb-3.5 ${
                   isLight ? 'text-zinc-950 font-bold' : 'text-white drop-shadow-md font-normal'
                 }`}
               >
@@ -390,7 +379,7 @@ export default function ProjectCard3D({
 
               {/* Description */}
               <p
-                className={`font-sans text-xs leading-relaxed line-clamp-3 ${
+                className={`font-sans text-[13px] leading-relaxed line-clamp-3 ${
                   isLight ? 'text-zinc-900 font-medium' : 'text-zinc-300 font-normal'
                 }`}
               >
@@ -423,7 +412,7 @@ export default function ProjectCard3D({
                   />
                   {project.metric && (
                     <span
-                      className={`absolute bottom-2 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider border backdrop-blur-md ${
+                      className={`absolute bottom-2 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider border backdrop-blur-md ${
                         isLight
                           ? 'bg-white/90 border-zinc-300 text-zinc-950'
                           : 'bg-black/70 border-white/20 text-white'
@@ -435,7 +424,7 @@ export default function ProjectCard3D({
                 </div>
               ) : (
                 <div
-                  className={`h-12 rounded-xl border flex items-center justify-between px-3.5 ${
+                  className={`h-14 rounded-xl border flex items-center justify-between px-4 ${
                     isLight ? 'bg-zinc-50 border-zinc-200' : 'border-white/10'
                   }`}
                   style={{
@@ -444,13 +433,13 @@ export default function ProjectCard3D({
                       : `linear-gradient(90deg, ${project.accent}18 0%, rgba(255,255,255,0.02) 100%)`,
                   }}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <div
                       className="w-2 h-2 rounded-full animate-ping"
                       style={{ backgroundColor: project.accent }}
                     />
                     <span
-                      className={`font-sans text-[10px] uppercase tracking-widest font-bold ${
+                      className={`font-sans text-[11px] uppercase tracking-widest font-bold ${
                         isLight ? 'text-zinc-950' : 'text-zinc-300 font-semibold'
                       }`}
                     >
@@ -476,7 +465,7 @@ export default function ProjectCard3D({
                 {techList.slice(0, 4).map((tech) => (
                   <span
                     key={tech}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                    className={`px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold border ${
                       isLight
                         ? 'text-zinc-950 bg-zinc-100 border-zinc-300'
                         : 'text-zinc-300 bg-white/5 border-white/10'

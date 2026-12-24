@@ -195,16 +195,30 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
   );
 }
 
-function CameraRig({ isModalOpen }) {
-  const { size } = useThree();
+function CameraRig({ isModalOpen, isCardHovered }) {
+  const { size, pointer } = useThree();
+
+  // Keep state.pointer synced even when hovering sibling CSS3D <Html> card DOM
+  useEffect(() => {
+    const onPointerMove = (e) => {
+      if (isModalOpen) return;
+      pointer.set(
+        (e.clientX / Math.max(1, size.width)) * 2 - 1,
+        -(e.clientY / Math.max(1, size.height)) * 2 + 1
+      );
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, [isModalOpen, pointer, size.width, size.height]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
     const aspect = size.width / Math.max(1, size.height);
     // Pull camera back on narrow portrait viewports so monoliths fit comfortably
     const baseZ = aspect < 0.7 ? 21.0 : aspect < 1.0 ? 17.5 : 14.5;
-    const targetX = isModalOpen ? 0 : state.pointer.x * 0.45;
-    const targetY = isModalOpen ? 0 : state.pointer.y * 0.25;
+    const parallaxFactor = isCardHovered ? 0.35 : 1.0;
+    const targetX = isModalOpen ? 0 : state.pointer.x * 0.25 * parallaxFactor;
+    const targetY = isModalOpen ? 0 : state.pointer.y * 0.14 * parallaxFactor;
     easing.damp3(state.camera.position, [targetX, targetY, baseZ], 0.25, dt);
     state.camera.lookAt(0, 0, 0);
   });
@@ -217,6 +231,7 @@ export default function Scene({
   setActiveIndex,
   onInspectProject,
   isModalOpen = false,
+  isCardHovered = false,
   dragOffsetRef,
   isDraggingRef,
   wasDraggedRef,
@@ -250,7 +265,7 @@ export default function Scene({
         color={themeConfig.sparkle}
       />
 
-      <CameraRig isModalOpen={isModalOpen} />
+      <CameraRig isModalOpen={isModalOpen} isCardHovered={isCardHovered} />
 
       <ProjectGallery
         projects={portfolioData.projects}

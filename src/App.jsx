@@ -349,6 +349,7 @@ export default function App() {
           setActiveIndex={setActiveIndex}
           onInspectProject={handleInspectProject}
           isModalOpen={isAnyModalOpen}
+          isCardHovered={isStageHovered}
           dragOffsetRef={dragOffsetRef}
           isDraggingRef={isDraggingRef}
           wasDraggedRef={wasDraggedRef}

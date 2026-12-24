@@ -5,34 +5,6 @@ import * as THREE from 'three';
 import { easing } from 'maath';
 import { ArrowUpRight } from 'lucide-react';
 
-// Chamfered 3D monolith bezel geometry compiled once for optimal WebGL performance
-function createMonolithGeometry() {
-  const w = 4.48;
-  const h = 5.86;
-  const r = 0.2;
-  const shape = new THREE.Shape();
-  shape.moveTo(-w / 2 + r, -h / 2);
-  shape.lineTo(w / 2 - r, -h / 2);
-  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
-  shape.lineTo(w / 2, h / 2 - r);
-  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
-  shape.lineTo(-w / 2 + r, h / 2);
-  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
-  shape.lineTo(-w / 2, -h / 2 + r);
-  shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.16,
-    bevelEnabled: true,
-    bevelThickness: 0.04,
-    bevelSize: 0.04,
-    bevelSegments: 3,
-    curveSegments: 8,
-  });
-  geom.center();
-  return geom;
-}
-
 function createRadialTexture(innerRgba, midRgba) {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -51,7 +23,6 @@ function createRadialTexture(innerRgba, midRgba) {
   return texture;
 }
 
-const MONOLITH_GEOMETRY = createMonolithGeometry();
 const BACKPLATE_GEOMETRY = new THREE.PlaneGeometry(5.6, 6.9);
 const FLOOR_SHADOW_GEOMETRY = new THREE.PlaneGeometry(4.8, 2.4);
 const BACKPLATE_GLOW_TEX = createRadialTexture(
@@ -136,8 +107,6 @@ export default function ProjectCard3D({
   const shadowMeshRef = useRef(null);
   const shadowMatRef = useRef(null);
   const backplateMatRef = useRef(null);
-  const cardMeshMatRef = useRef(null);
-  const meshHoveredRef = useRef(false);
   const domHoveredRef = useRef(false);
   const pointerTargetRef = useRef({ x: 0, y: 0 });
   const hoverFactorRef = useRef(0);
@@ -155,7 +124,7 @@ export default function ProjectCard3D({
   }, [project?.coverImage]);
 
   const syncHoverState = () => {
-    const nextHovered = !isModalOpen && (meshHoveredRef.current || domHoveredRef.current);
+    const nextHovered = !isModalOpen && domHoveredRef.current;
     setHovered(nextHovered);
     onHoverChange?.(nextHovered);
     document.body.style.cursor = nextHovered ? 'pointer' : 'auto';
@@ -167,7 +136,6 @@ export default function ProjectCard3D({
 
   useEffect(() => {
     if (isModalOpen) {
-      meshHoveredRef.current = false;
       domHoveredRef.current = false;
       pointerTargetRef.current.x = 0;
       pointerTargetRef.current.y = 0;
@@ -241,6 +209,7 @@ export default function ProjectCard3D({
       0
     );
     groupRef.current.scale.set(targetScale, targetScale, targetScale);
+    groupRef.current.updateMatrixWorld(true);
 
     // Grounded shadow follows card horizontally & scales softly with arch depth
     if (shadowMeshRef.current && shadowMatRef.current) {
@@ -263,16 +232,6 @@ export default function ProjectCard3D({
         ? 0.28
         : 0.0;
       easing.damp(backplateMatRef.current, 'opacity', glowTarget, 0.2, dt);
-    }
-
-    // Smooth card bezel material transitions across theme / mode switches
-    if (cardMeshMatRef.current) {
-      const targetColor = isLight ? '#f4f4f5' : themeConfig?.cardMeshColor || '#221d2d';
-      const targetMetalness = themeConfig?.cardMetalness ?? (isLight ? 0.15 : 0.72);
-      const targetRoughness = themeConfig?.cardRoughness ?? (isLight ? 0.28 : 0.22);
-      easing.dampC(cardMeshMatRef.current.color, targetColor, 0.25, dt);
-      easing.damp(cardMeshMatRef.current, 'metalness', targetMetalness, 0.25, dt);
-      easing.damp(cardMeshMatRef.current, 'roughness', targetRoughness, 0.25, dt);
     }
   });
 
@@ -305,7 +264,7 @@ export default function ProjectCard3D({
 
       <group ref={groupRef}>
         {/* Soft Radial Glowing Backplate Aura */}
-        <mesh position={[0, 0, -0.15]} geometry={BACKPLATE_GEOMETRY}>
+        <mesh position={[0, 0, -0.08]} geometry={BACKPLATE_GEOMETRY}>
           <meshBasicMaterial
             ref={backplateMatRef}
             map={BACKPLATE_GLOW_TEX}
@@ -316,40 +275,11 @@ export default function ProjectCard3D({
           />
         </mesh>
 
-        {/* Chamfered Physical Monolith Bezel */}
-        <mesh
-          geometry={MONOLITH_GEOMETRY}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            meshHoveredRef.current = true;
-            syncHoverState();
-          }}
-          onPointerMove={(e) => {
-            e.stopPropagation();
-            if (e.uv && !isModalOpen) {
-              pointerTargetRef.current.x = Math.max(-1, Math.min(1, (e.uv.x - 0.5) * 2));
-              pointerTargetRef.current.y = Math.max(-1, Math.min(1, (e.uv.y - 0.5) * 2));
-            }
-          }}
-          onPointerOut={() => {
-            meshHoveredRef.current = false;
-            syncHoverState();
-          }}
-          onClick={handleCardClick}
-        >
-          <meshStandardMaterial
-            ref={cardMeshMatRef}
-            color={isLight ? '#f4f4f5' : themeConfig?.cardMeshColor || '#221d2d'}
-            metalness={themeConfig?.cardMetalness ?? (isLight ? 0.15 : 0.72)}
-            roughness={themeConfig?.cardRoughness ?? (isLight ? 0.28 : 0.22)}
-          />
-        </mesh>
-
-        {/* Editorial HTML Card Overlay */}
+        {/* Editorial HTML Card with Integrated Chamfered CSS3D Bezel */}
         <Html
           transform
           distanceFactor={5.0}
-          position={[0, 0, 0.125]}
+          position={[0, 0, 0]}
           center
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto' }}
         >
@@ -373,21 +303,37 @@ export default function ProjectCard3D({
               syncHoverState();
             }}
             onClick={handleCardClick}
-            className={`w-[350px] h-[460px] rounded-2xl p-6 flex flex-col justify-between select-none cursor-pointer transition-[background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden border ${
+            className={`p-[6px] rounded-[22px] border cursor-pointer select-none transition-[background-color,border-color,box-shadow] duration-300 ${
               isLight
-                ? 'bg-white border-zinc-300 text-zinc-950 shadow-[0_20px_50px_rgba(0,0,0,0.16)]'
-                : 'bg-[#0a080e] border-white/20 text-white shadow-[0_25px_60px_rgba(0,0,0,0.85)]'
+                ? 'bg-white/95 border-zinc-200/90 shadow-[0_18px_45px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.06)]'
+                : 'border-white/15 shadow-[0_28px_70px_rgba(0,0,0,0.85)]'
             } ${
               hovered && !isModalOpen
                 ? isLight
-                  ? 'shadow-[0_0_35px_rgba(0,0,0,0.22)]'
-                  : 'shadow-[0_0_40px_rgba(255,255,255,0.2)]'
+                  ? 'shadow-[0_24px_55px_rgba(0,0,0,0.18),0_6px_16px_rgba(0,0,0,0.08)] border-zinc-300'
+                  : 'shadow-[0_32px_80px_rgba(0,0,0,0.9),0_0_36px_rgba(255,255,255,0.14)] border-white/25'
                 : ''
             }`}
-            style={{
-              backgroundColor: isLight ? '#ffffff' : '#0a080e',
-            }}
+            style={
+              isLight
+                ? undefined
+                : {
+                    backgroundColor: themeConfig?.cardMeshColor || '#1c1626',
+                    backgroundImage:
+                      'linear-gradient(145deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 45%, rgba(0,0,0,0.28) 100%)',
+                  }
+            }
           >
+            <div
+              className={`w-[350px] h-[460px] rounded-2xl p-6 flex flex-col justify-between transition-[background-color,border-color,color] duration-300 relative overflow-hidden border ${
+                isLight
+                  ? 'bg-white border-zinc-200/80 text-zinc-950'
+                  : 'bg-[#0a080e] border-white/10 text-white'
+              }`}
+              style={{
+                backgroundColor: isLight ? '#ffffff' : '#0a080e',
+              }}
+            >
             {/* Accent Glow Top Highlight */}
             <div
               className={`absolute -top-20 -right-20 w-44 h-44 rounded-full blur-3xl pointer-events-none ${
@@ -561,6 +507,7 @@ export default function ProjectCard3D({
                   className="group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform"
                 />
               </button>
+            </div>
             </div>
           </div>
         </Html>

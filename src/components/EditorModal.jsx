@@ -59,6 +59,7 @@ export default function EditorModal({
   portfolioData,
   setPortfolioData,
   onFocusProject,
+  onResetIndex,
   onResetDefault,
   mode = 'dark',
 }) {
@@ -283,6 +284,7 @@ export default function EditorModal({
       theme: getActiveTheme(template.theme || template.data.theme || 'wine').id,
       mode: template.mode || template.data.mode || 'dark',
     });
+    onResetIndex?.();
     showToast(`Applied template: ${template.title}`);
   };
 

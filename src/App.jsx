@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sun, Moon, Play, Pause, Search } from 'lucide-react';
 import Scene from './components/Scene';
@@ -159,6 +159,22 @@ export default function App() {
     }));
   };
 
+  const goNext = useCallback(() => {
+    setActiveIndex((prev) =>
+      totalProjects >= 3
+        ? (prev + 1) % totalProjects
+        : Math.min(totalProjects - 1, prev + 1)
+    );
+  }, [totalProjects]);
+
+  const goPrev = useCallback(() => {
+    setActiveIndex((prev) =>
+      totalProjects >= 3
+        ? (prev - 1 + totalProjects) % totalProjects
+        : Math.max(0, prev - 1)
+    );
+  }, [totalProjects]);
+
   // Clamp activeIndex & inspectedIndex if project count changes
   useEffect(() => {
     if (activeIndex >= totalProjects) {
@@ -184,9 +200,9 @@ export default function App() {
 
       setIsAutoPlay(false);
       if (delta > 0) {
-        setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
+        goNext();
       } else {
-        setActiveIndex((prev) => Math.max(0, prev - 1));
+        goPrev();
       }
     };
 
@@ -207,10 +223,10 @@ export default function App() {
         setIsCommandOpen(true);
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         setIsAutoPlay(false);
-        setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
+        goNext();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         setIsAutoPlay(false);
-        setActiveIndex((prev) => Math.max(0, prev - 1));
+        goPrev();
       } else if (e.key >= '1' && e.key <= '9') {
         const idx = Number(e.key) - 1;
         if (idx < totalProjects) {
@@ -252,9 +268,9 @@ export default function App() {
       if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
         setIsAutoPlay(false);
         if (diffX < 0) {
-          setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
+          goNext();
         } else {
-          setActiveIndex((prev) => Math.max(0, prev - 1));
+          goPrev();
         }
       }
     };
@@ -269,7 +285,7 @@ export default function App() {
       window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [isAnyModalOpen, totalProjects, activeIndex]);
+  }, [isAnyModalOpen, totalProjects, activeIndex, goNext, goPrev]);
 
   // Tactile Horizontal Pointer Drag-to-Scrub on 3D Stage
   const handleStagePointerDown = (e) => {
@@ -290,9 +306,13 @@ export default function App() {
       }
       if (activeDrag) {
         const rawOffset = -dx / 240;
-        const minOffset = -activeIndex - 0.35;
-        const maxOffset = totalProjects - 1 - activeIndex + 0.35;
-        dragOffsetRef.current = Math.max(minOffset, Math.min(maxOffset, rawOffset));
+        if (totalProjects >= 3) {
+          dragOffsetRef.current = rawOffset;
+        } else {
+          const minOffset = -activeIndex - 0.35;
+          const maxOffset = totalProjects - 1 - activeIndex + 0.35;
+          dragOffsetRef.current = Math.max(minOffset, Math.min(maxOffset, rawOffset));
+        }
       }
     };
 
@@ -302,10 +322,11 @@ export default function App() {
       window.removeEventListener('pointercancel', onPointerUp);
 
       if (activeDrag) {
-        const snapped = Math.max(
-          0,
-          Math.min(totalProjects - 1, Math.round(activeIndex + dragOffsetRef.current))
-        );
+        const rawSnapped = Math.round(activeIndex + dragOffsetRef.current);
+        const snapped =
+          totalProjects >= 3
+            ? ((rawSnapped % totalProjects) + totalProjects) % totalProjects
+            : Math.max(0, Math.min(totalProjects - 1, rawSnapped));
         setActiveIndex(snapped);
         dragOffsetRef.current = 0;
         isDraggingRef.current = false;
@@ -600,9 +621,9 @@ export default function App() {
               type="button"
               onClick={() => {
                 setIsAutoPlay(false);
-                setActiveIndex((prev) => Math.max(0, prev - 1));
+                goPrev();
               }}
-              disabled={activeIndex === 0}
+              disabled={totalProjects <= 1 || (totalProjects < 3 && activeIndex === 0)}
               className={`w-10 h-10 rounded-full border transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${
                 isLight
                   ? 'bg-white border-zinc-300 text-zinc-950 font-bold disabled:opacity-25 hover:bg-zinc-950 hover:text-white shadow-sm'
@@ -633,9 +654,12 @@ export default function App() {
               type="button"
               onClick={() => {
                 setIsAutoPlay(false);
-                setActiveIndex((prev) => Math.min(totalProjects - 1, prev + 1));
+                goNext();
               }}
-              disabled={activeIndex === totalProjects - 1}
+              disabled={
+                totalProjects <= 1 ||
+                (totalProjects < 3 && activeIndex === totalProjects - 1)
+              }
               className={`w-10 h-10 rounded-full border transition flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${
                 isLight
                   ? 'bg-white border-zinc-300 text-zinc-950 font-bold disabled:opacity-25 hover:bg-zinc-950 hover:text-white shadow-sm'
@@ -757,6 +781,10 @@ export default function App() {
             setIsAutoPlay(false);
             setActiveIndex(idx);
             setIsEditorOpen(false);
+          }}
+          onResetIndex={() => {
+            setIsAutoPlay(false);
+            setActiveIndex(0);
           }}
           onResetDefault={() => {
             localStorage.removeItem(STORAGE_KEY);

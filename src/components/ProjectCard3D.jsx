@@ -34,6 +34,15 @@ const FLOOR_SHADOW_TEX = createRadialTexture(
   'rgba(0, 0, 0, 0.16)'
 );
 
+function getWrappedDistance(index, currentIndex, totalProjects) {
+  if (totalProjects >= 3) {
+    let d = (((index - currentIndex) % totalProjects) + totalProjects) % totalProjects;
+    if (d > totalProjects / 2) d -= totalProjects;
+    return d;
+  }
+  return index - currentIndex;
+}
+
 function NodeMotif({ variant, color }) {
   switch (variant % 5) {
     case 0:
@@ -107,6 +116,7 @@ export default function ProjectCard3D({
   const shadowMeshRef = useRef(null);
   const shadowMatRef = useRef(null);
   const backplateMatRef = useRef(null);
+  const cardOuterRef = useRef(null);
   const domHoveredRef = useRef(false);
   const hoverFactorRef = useRef(0);
   const currentTiltRef = useRef({ x: 0, y: 0 });
@@ -160,12 +170,21 @@ export default function ProjectCard3D({
 
     const dt = Math.min(delta, 0.1);
 
-    // Real-time continuous distance from active camera focus
+    // Real-time shortest wrapped distance from active camera focus
     const currentIndex = smoothIndex?.current ?? 0;
-    const dist = index - currentIndex;
+    const dist = getWrappedDistance(index, currentIndex, totalProjects);
     const absDist = Math.abs(dist);
     const isActive = absDist < 0.45;
-    const isHoverActive = hovered && !isModalOpen;
+    const isFarBack = totalProjects >= 3 && absDist > 2.2;
+    const isHoverActive = hovered && !isModalOpen && !isFarBack;
+
+    // Fade cards smoothly near the far wrap boundary so ring transitions look seamless
+    let wrapOpacity = 1;
+    if (totalProjects === 3 && absDist > 1.35) {
+      wrapOpacity = Math.max(0, 1 - (absDist - 1.35) / 0.15);
+    } else if (totalProjects >= 4 && absDist > 2.1) {
+      wrapOpacity = Math.max(0, 1 - (absDist - 2.1) / 0.2);
+    }
 
     // Smooth hover lift, scale, and restrained 3D tilt (active card only)
     easing.damp(hoverFactorRef, 'current', isHoverActive ? 1 : 0, 0.16, dt);
@@ -214,20 +233,24 @@ export default function ProjectCard3D({
       const shadowScale = baseScale * (1 - hoverFactorRef.current * 0.08);
       shadowMeshRef.current.scale.set(shadowScale, shadowScale, 1);
       const shadowOpacity =
-        Math.max(0.12, 1 - absDist * 0.25) * (isLight ? 0.42 : 0.68);
+        Math.max(0.12, 1 - absDist * 0.25) * (isLight ? 0.42 : 0.68) * wrapOpacity;
       easing.damp(shadowMatRef.current, 'opacity', shadowOpacity, 0.2, dt);
     }
 
     // Glowing backplate aura opacity
     if (backplateMatRef.current) {
-      const glowTarget = isActive
-        ? isLight
-          ? 0.32
-          : 0.52
-        : isHoverActive
-        ? 0.28
-        : 0.0;
+      const glowTarget =
+        (isActive ? (isLight ? 0.32 : 0.52) : isHoverActive ? 0.28 : 0.0) * wrapOpacity;
       easing.damp(backplateMatRef.current, 'opacity', glowTarget, 0.2, dt);
+    }
+
+    // Sync wrapped CSS3D card opacity, visibility & pointer interactivity without re-renders
+    if (cardOuterRef.current) {
+      cardOuterRef.current.style.opacity = wrapOpacity.toFixed(3);
+      const isHidden = isFarBack || wrapOpacity <= 0.01;
+      cardOuterRef.current.style.visibility = isHidden ? 'hidden' : 'visible';
+      cardOuterRef.current.style.pointerEvents =
+        isModalOpen || isHidden ? 'none' : 'auto';
     }
   });
 
@@ -235,7 +258,7 @@ export default function ProjectCard3D({
     e.stopPropagation();
     if (wasDraggedRef?.current) return;
     const currentIndex = smoothIndex?.current ?? 0;
-    const dist = Math.abs(index - currentIndex);
+    const dist = Math.abs(getWrappedDistance(index, currentIndex, totalProjects));
     if (dist < 0.45) {
       onInspectProject(project);
     } else {
@@ -280,6 +303,7 @@ export default function ProjectCard3D({
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto' }}
         >
           <div
+            ref={cardOuterRef}
             onPointerEnter={() => {
               domHoveredRef.current = true;
               syncHoverState();

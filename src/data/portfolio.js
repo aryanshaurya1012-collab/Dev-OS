@@ -10,6 +10,7 @@ export const defaultPortfolioData = {
     linkedin: "https://linkedin.com",
     twitter: "https://x.com",
     email: "contact@studio-vane.io",
+    contactEndpoint: "",
   },
   skills: [
     "Three.js / WebGL",

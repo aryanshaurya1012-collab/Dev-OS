@@ -1319,6 +1319,26 @@ export default function EditorModal({
                         className={inputCls}
                       />
                     </div>
+
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Contact Form Endpoint (Optional)</label>
+                      <input
+                        type="url"
+                        value={portfolioData.socials?.contactEndpoint || ''}
+                        onChange={(e) =>
+                          handleSocialChange('contactEndpoint', e.target.value)
+                        }
+                        placeholder="https://formspree.io/f/your-id"
+                        className={inputCls}
+                      />
+                      <p
+                        className={`text-[11px] font-sans mt-1.5 ${
+                          isLight ? 'text-zinc-600' : 'text-zinc-400'
+                        }`}
+                      >
+                        Optional Formspree or webhook URL accepting JSON POST requests. If left blank, the Contact modal opens the visitor&apos;s mail app instead of submitting via HTTP.
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}

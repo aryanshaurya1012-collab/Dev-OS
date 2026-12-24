@@ -1,17 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Mail, Copy, Check, ArrowUpRight, Send } from 'lucide-react';
+import { X, Mail, Copy, Check, ArrowUpRight, Send, Loader2, AlertCircle } from 'lucide-react';
 
 const INQUIRY_TOPICS = ['WebGL / 3D', 'Systems UI', 'Protocol Design', 'Advisory'];
 
 export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'dark' }) {
   const [copied, setCopied] = useState(false);
+  const [copiedMsg, setCopiedMsg] = useState(false);
+  const [senderEmail, setSenderEmail] = useState('');
   const [message, setMessage] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('WebGL / 3D');
-  const [sent, setSent] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sentMode, setSentMode] = useState(null); // null | 'webhook' | 'mailto'
+  const [errorMsg, setErrorMsg] = useState('');
+  const resetTimerRef = useRef(null);
 
   const isLight = (mode || portfolioData?.mode) === 'light';
   const email = portfolioData.socials?.email || 'contact@studio-vane.io';
+  const contactEndpoint = portfolioData.socials?.contactEndpoint?.trim() || '';
+  const mailtoHref = `mailto:${email}?subject=${encodeURIComponent(
+    `[${selectedTopic}] Portfolio Inquiry`
+  )}&body=${encodeURIComponent(message.trim())}`;
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -20,6 +29,24 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      if (resetTimerRef.current) {
+        clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
+      setIsSending(false);
+      setSentMode(null);
+      setErrorMsg('');
+    }
+  }, [isOpen]);
 
   async function handleCopyEmail() {
     try {
@@ -32,15 +59,87 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
     }
   }
 
-  function handleSendSimulation(e) {
-    e.preventDefault();
+  async function handleCopyMessage() {
     if (!message.trim()) return;
-    setSent(true);
-    setTimeout(() => {
-      setSent(false);
-      setMessage('');
-      onClose();
-    }, 1800);
+    setErrorMsg('');
+    try {
+      await navigator.clipboard.writeText(message.trim());
+      setCopiedMsg(true);
+      setTimeout(() => setCopiedMsg(false), 2000);
+    } catch {
+      setErrorMsg('Unable to access clipboard. Please select and copy your message manually.');
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage || isSending) return;
+    setErrorMsg('');
+
+    if (!contactEndpoint) {
+      setSentMode('mailto');
+      const link = document.createElement('a');
+      link.href = mailtoHref;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
+        setSentMode(null);
+      }, 2200);
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const response = await fetch(contactEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          topic: selectedTopic,
+          email: senderEmail.trim(),
+          message: trimmedMessage,
+        }),
+      });
+
+      if (!response.ok) {
+        let serverDetail = '';
+        try {
+          const data = await response.json();
+          if (Array.isArray(data?.errors) && data.errors.length > 0) {
+            serverDetail = data.errors.map((err) => err.message).filter(Boolean).join(', ');
+          } else if (typeof data?.error === 'string') {
+            serverDetail = data.error;
+          } else if (typeof data?.message === 'string') {
+            serverDetail = data.message;
+          }
+        } catch {
+          // Non-JSON error response; fall back to HTTP status
+        }
+        throw new Error(serverDetail || `Request failed (HTTP ${response.status}).`);
+      }
+
+      setSentMode('webhook');
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
+        setSentMode(null);
+        setSenderEmail('');
+        setMessage('');
+        onClose();
+      }, 1500);
+    } catch (err) {
+      setErrorMsg(
+        err?.message || 'Failed to send message. Please try again or use your mail app.'
+      );
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -174,7 +273,7 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
             </div>
 
             {/* Quick Dispatch Form */}
-            <form onSubmit={handleSendSimulation} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <span
                   className={`block font-sans text-xs uppercase tracking-wider mb-2 font-bold ${
@@ -208,6 +307,32 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
                 </div>
               </div>
 
+              {contactEndpoint && (
+                <div>
+                  <label
+                    className={`block font-sans text-xs uppercase tracking-wider mb-2 font-bold ${
+                      isLight ? 'text-zinc-900' : 'text-zinc-400'
+                    }`}
+                  >
+                    Your Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={senderEmail}
+                    onChange={(e) => {
+                      setSenderEmail(e.target.value);
+                      if (errorMsg) setErrorMsg('');
+                    }}
+                    placeholder="you@domain.com"
+                    className={`w-full rounded-xl px-3.5 py-2.5 text-xs font-mono transition-colors border ${
+                      isLight
+                        ? 'bg-zinc-50 border-zinc-300 text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-950 font-medium'
+                        : 'bg-black/40 border-white/10 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/80'
+                    }`}
+                  />
+                </div>
+              )}
+
               <div>
                 <label
                   className={`block font-sans text-xs uppercase tracking-wider mb-2 font-bold ${
@@ -219,7 +344,10 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
                 <textarea
                   rows={3}
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   placeholder="Outline your architectural proposal or inquiry..."
                   className={`w-full rounded-xl p-3.5 text-xs font-mono transition-colors resize-none border ${
                     isLight
@@ -229,42 +357,95 @@ export default function ContactModal({ isOpen, onClose, portfolioData, mode = 'd
                 />
               </div>
 
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-mono ${
+                    isLight
+                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  }`}
+                >
+                  <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="submit"
-                  disabled={sent || !message.trim()}
+                  disabled={isSending || sentMode === 'webhook' || !message.trim()}
                   className={`flex-1 py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-40 disabled:cursor-not-allowed ${
                     isLight
                       ? 'bg-zinc-950 text-white hover:bg-black'
                       : 'bg-white text-black hover:bg-zinc-200'
                   }`}
                 >
-                  {sent ? (
+                  {isSending ? (
                     <>
-                      <Check size={14} className="text-emerald-400" />
-                      <span>Transmission Confirmed</span>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : sentMode === 'webhook' ? (
+                    <>
+                      <Check size={14} className="text-emerald-500" />
+                      <span>Message Sent</span>
+                    </>
+                  ) : sentMode === 'mailto' ? (
+                    <>
+                      <Mail size={14} />
+                      <span>Opening Mail App...</span>
+                    </>
+                  ) : contactEndpoint ? (
+                    <>
+                      <Send size={13} />
+                      <span>Send Message</span>
                     </>
                   ) : (
                     <>
-                      <Send size={13} />
-                      <span>Transmit Message</span>
+                      <Mail size={13} />
+                      <span>Open Mail App</span>
+                      <ArrowUpRight size={13} />
                     </>
                   )}
                 </button>
 
-                <a
-                  href={`mailto:${email}?subject=${encodeURIComponent(
-                    `[${selectedTopic}] Portfolio Inquiry`
-                  )}&body=${encodeURIComponent(message)}`}
-                  className={`py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    isLight
-                      ? 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-950'
-                      : 'bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 hover:text-white'
-                  }`}
-                >
-                  <span>Mail App</span>
-                  <ArrowUpRight size={13} />
-                </a>
+                {contactEndpoint ? (
+                  <a
+                    href={mailtoHref}
+                    className={`py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      isLight
+                        ? 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-950'
+                        : 'bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 hover:text-white'
+                    }`}
+                  >
+                    <span>Mail App</span>
+                    <ArrowUpRight size={13} />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCopyMessage}
+                    disabled={!message.trim()}
+                    className={`py-3 px-5 rounded-full font-sans text-xs font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isLight
+                        ? 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-950'
+                        : 'bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 hover:text-white'
+                    }`}
+                  >
+                    {copiedMsg ? (
+                      <>
+                        <Check size={13} className="text-emerald-500" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={13} />
+                        <span>Copy Message</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </form>
           </motion.div>

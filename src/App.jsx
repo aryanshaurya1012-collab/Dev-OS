@@ -55,10 +55,12 @@ export default function App() {
     }
 
     const hash = initialHashRef.current;
+    const resolvedMode =
+      hash.mode === 'light' || hash.mode === 'dark' ? hash.mode : base.mode;
     return {
       ...base,
-      theme: hash.theme && THEMES[hash.theme] ? hash.theme : base.theme,
-      mode: hash.mode === 'light' || hash.mode === 'dark' ? hash.mode : base.mode,
+      theme: getActiveTheme(hash.theme || base.theme, resolvedMode).id,
+      mode: resolvedMode,
     };
   });
 
@@ -412,7 +414,7 @@ export default function App() {
                 title={t.name}
                 aria-label={t.name}
                 className={`w-3.5 h-3.5 rounded-full transition-all duration-200 cursor-pointer ${
-                  portfolioData.theme === t.id
+                  currentTheme.id === t.id
                     ? isLight
                       ? 'scale-125 ring-2 ring-zinc-950 ring-offset-1 ring-offset-white'
                       : 'scale-125 ring-2 ring-white ring-offset-1 ring-offset-black'

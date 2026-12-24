@@ -25,7 +25,7 @@ import {
   Moon,
   Eye,
 } from 'lucide-react';
-import { THEMES, STARTER_TEMPLATES } from '../data/portfolio';
+import { THEMES, STARTER_TEMPLATES, getActiveTheme } from '../data/portfolio';
 
 const QUICK_SKILL_SUGGESTIONS = [
   'React 18',
@@ -280,7 +280,7 @@ export default function EditorModal({
   const handleApplyTemplate = (template) => {
     setPortfolioData({
       ...template.data,
-      theme: template.theme || template.data.theme || 'obsidian',
+      theme: getActiveTheme(template.theme || template.data.theme || 'wine').id,
       mode: template.mode || template.data.mode || 'dark',
     });
     showToast(`Applied template: ${template.title}`);
@@ -336,7 +336,10 @@ export default function EditorModal({
       if (!parsed.name || !Array.isArray(parsed.projects)) {
         throw new Error('Invalid schema: Missing required "name" or "projects" array.');
       }
-      setPortfolioData(parsed);
+      setPortfolioData({
+        ...parsed,
+        theme: getActiveTheme(parsed.theme).id,
+      });
       setImportJsonText('');
       showToast('Successfully imported portfolio!');
     } catch (err) {
@@ -355,7 +358,10 @@ export default function EditorModal({
         if (!parsed.name || !Array.isArray(parsed.projects)) {
           throw new Error('Invalid schema: Missing required "name" or "projects" array.');
         }
-        setPortfolioData(parsed);
+        setPortfolioData({
+          ...parsed,
+          theme: getActiveTheme(parsed.theme).id,
+        });
         showToast(`Loaded ${file.name} successfully!`);
       } catch (err) {
         setImportError(`File parse error: ${err.message}`);
@@ -1385,7 +1391,7 @@ export default function EditorModal({
                     <label className={labelCls}>3D Atmosphere &amp; Color Aromas</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
                       {Object.values(THEMES).map((t) => {
-                        const isSelected = (portfolioData.theme || 'wine') === t.id;
+                        const isSelected = getActiveTheme(portfolioData.theme).id === t.id;
                         return (
                           <button
                             key={t.id}

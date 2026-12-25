@@ -529,7 +529,7 @@ export default function App() {
       </header>
 
       {/* Bottom Interactive Carousel Controls & Builder Bar */}
-      <footer className="absolute bottom-5 sm:bottom-6 left-0 right-0 z-20 px-4 sm:px-10 flex items-center justify-between pointer-events-none">
+      <footer className="absolute bottom-4 sm:bottom-5 left-0 right-0 z-20 px-4 sm:px-10 flex items-end justify-between pointer-events-none">
         {/* Left: Active Card Indicator Dots + Auto-Showcase Toggle */}
         <div
           className={`hidden sm:flex items-center gap-3 pointer-events-auto border backdrop-blur-md px-3.5 py-2 rounded-full transition-colors ${
@@ -672,12 +672,12 @@ export default function App() {
           </div>
 
           <span
-            className={`hidden md:block text-[9px] tracking-[0.24em] uppercase font-mono transition-opacity duration-300 ${
+            className={`hidden md:inline-flex items-center text-[10px] tracking-[0.22em] uppercase font-mono border backdrop-blur-md px-3.5 py-1 rounded-full transition-opacity duration-300 ${
               isAnyModalOpen
-                ? 'opacity-0'
+                ? 'opacity-0 pointer-events-none'
                 : isLight
-                ? 'text-zinc-600/80 font-semibold'
-                : 'text-white/40'
+                ? 'bg-white/85 border-zinc-200/90 text-zinc-700 font-semibold shadow-sm'
+                : 'bg-black/50 border-white/10 text-white/75'
             }`}
           >
             Drag · Scroll · ⌘K Palette · Space to Inspect

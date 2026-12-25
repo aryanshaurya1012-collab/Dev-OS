@@ -215,7 +215,7 @@ function CameraRig({ isModalOpen, isCardHovered }) {
     const dt = Math.min(delta, 0.1);
     const aspect = size.width / Math.max(1, size.height);
     // Pull camera back on narrow portrait viewports so monoliths fit comfortably
-    const baseZ = aspect < 0.7 ? 21.0 : aspect < 1.0 ? 17.5 : 14.5;
+    const baseZ = aspect < 0.7 ? 22.0 : aspect < 1.0 ? 18.5 : 16.2;
     const parallaxFactor = isCardHovered ? 0.35 : 1.0;
     const targetX = isModalOpen ? 0 : state.pointer.x * 0.25 * parallaxFactor;
     const targetY = isModalOpen ? 0 : state.pointer.y * 0.14 * parallaxFactor;
@@ -246,7 +246,7 @@ export default function Scene({
   return (
     <Canvas
       dpr={[1, 1.5]}
-      camera={{ position: [0, 0, 14.5], fov: 32 }}
+      camera={{ position: [0, 0, 16.2], fov: 32 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <SceneEnvironment

@@ -55,8 +55,8 @@ export default function ProjectGallery({
   if (!projects.length) return null;
 
   return (
-    // y = 0.10 provides optimal vertical balance: clear breathing room below the top heading and above bottom controls
-    <group position={[0, 0.10, 0]}>
+    // y = 0.16 provides optimal vertical balance between the top header and bottom footer controls
+    <group position={[0, 0.16, 0]}>
       {projects.map((project, index) => (
         <ProjectCard3D
           key={project.id || index}

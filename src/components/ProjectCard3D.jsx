@@ -233,14 +233,22 @@ export default function ProjectCard3D({
       const shadowScale = baseScale * (1 - hoverFactorRef.current * 0.08);
       shadowMeshRef.current.scale.set(shadowScale, shadowScale, 1);
       const shadowOpacity =
-        Math.max(0.12, 1 - absDist * 0.25) * (isLight ? 0.42 : 0.68) * wrapOpacity;
+        Math.max(0.12, 1 - absDist * 0.25) * (isLight ? 0.22 : 0.68) * wrapOpacity;
       easing.damp(shadowMatRef.current, 'opacity', shadowOpacity, 0.2, dt);
     }
 
     // Glowing backplate aura opacity
     if (backplateMatRef.current) {
       const glowTarget =
-        (isActive ? (isLight ? 0.32 : 0.52) : isHoverActive ? 0.28 : 0.0) * wrapOpacity;
+        (isActive
+          ? isLight
+            ? 0.16
+            : 0.52
+          : isHoverActive
+          ? isLight
+            ? 0.12
+            : 0.28
+          : 0.0) * wrapOpacity;
       easing.damp(backplateMatRef.current, 'opacity', glowTarget, 0.2, dt);
     }
 

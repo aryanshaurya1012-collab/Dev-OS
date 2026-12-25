@@ -40,7 +40,9 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
   const initializedRef = useRef(false);
 
   const floorGlowTex = useMemo(() => createFloorGlowTexture(), []);
-  const targetAccent = activeAccent || themeConfig.accent;
+  const stageAccent = isLight ? themeConfig.accent : (activeAccent || themeConfig.accent);
+  const targetFloorRoughness = isLight ? 0.95 : (themeConfig.roughness ?? 0.3);
+  const targetFloorMetalness = isLight ? 0.0 : (themeConfig.metalness ?? 0.6);
 
   // Set initial colors/intensities once so subsequent theme/mode changes damp smoothly
   useEffect(() => {
@@ -48,43 +50,45 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
     initializedRef.current = true;
 
     scene.background = new THREE.Color(themeConfig.bgHex);
-    scene.fog = new THREE.Fog(themeConfig.fogHex, 14, 38);
+    scene.fog = new THREE.Fog(themeConfig.fogHex, isLight ? 12 : 14, isLight ? 30 : 38);
 
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = isLight ? 2.0 : 1.1;
+      ambientLightRef.current.intensity = isLight ? 2.6 : 1.1;
     }
     if (keyLightRef.current) {
       keyLightRef.current.color.set(themeConfig.keyLight);
-      keyLightRef.current.intensity = isLight ? 2.8 : 3.5;
+      keyLightRef.current.intensity = isLight ? 1.1 : 3.5;
     }
     if (rimLightRef.current) {
       rimLightRef.current.color.set(themeConfig.rimLight);
-      rimLightRef.current.intensity = isLight ? 2.0 : 2.8;
+      rimLightRef.current.intensity = isLight ? 0.7 : 2.8;
     }
     if (spotLightRef.current) {
       spotLightRef.current.color.set(themeConfig.spotLight);
-      spotLightRef.current.intensity = isLight ? 2.2 : 3.0;
+      spotLightRef.current.intensity = isLight ? 1.2 : 3.0;
     }
     if (accentLightRef.current) {
-      accentLightRef.current.color.set(targetAccent);
-      accentLightRef.current.intensity = isLight ? 1.2 : 2.4;
+      accentLightRef.current.color.set(stageAccent);
+      accentLightRef.current.intensity = isLight ? 0.55 : 2.4;
     }
     if (floorMatRef.current) {
       floorMatRef.current.color.set(themeConfig.floorColor);
-      floorMatRef.current.roughness = themeConfig.roughness ?? (isLight ? 0.4 : 0.3);
-      floorMatRef.current.metalness = themeConfig.metalness ?? (isLight ? 0.1 : 0.6);
+      floorMatRef.current.roughness = targetFloorRoughness;
+      floorMatRef.current.metalness = targetFloorMetalness;
     }
     if (floorGlowMatRef.current) {
-      floorGlowMatRef.current.color.set(targetAccent);
-      floorGlowMatRef.current.opacity = isLight ? 0.12 : 0.2;
+      floorGlowMatRef.current.color.set(stageAccent);
+      floorGlowMatRef.current.opacity = isLight ? 0.08 : 0.2;
     }
     if (ringMat1Ref.current) {
       ringMat1Ref.current.color.set(themeConfig.sparkle);
+      ringMat1Ref.current.opacity = isLight ? 0.08 : 0.18;
     }
     if (ringMat2Ref.current) {
       ringMat2Ref.current.color.set(themeConfig.sparkle);
+      ringMat2Ref.current.opacity = isLight ? 0.05 : 0.12;
     }
-  }, [scene, themeConfig, isLight, targetAccent]);
+  }, [scene, themeConfig, isLight, stageAccent, targetFloorRoughness, targetFloorMetalness]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -94,53 +98,45 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
     }
     if (scene.fog instanceof THREE.Fog) {
       easing.dampC(scene.fog.color, themeConfig.fogHex, 0.25, dt);
+      easing.damp(scene.fog, 'near', isLight ? 12 : 14, 0.25, dt);
+      easing.damp(scene.fog, 'far', isLight ? 30 : 38, 0.25, dt);
     }
 
     if (ambientLightRef.current) {
-      easing.damp(ambientLightRef.current, 'intensity', isLight ? 2.0 : 1.1, 0.25, dt);
+      easing.damp(ambientLightRef.current, 'intensity', isLight ? 2.6 : 1.1, 0.25, dt);
     }
     if (keyLightRef.current) {
       easing.dampC(keyLightRef.current.color, themeConfig.keyLight, 0.25, dt);
-      easing.damp(keyLightRef.current, 'intensity', isLight ? 2.8 : 3.5, 0.25, dt);
+      easing.damp(keyLightRef.current, 'intensity', isLight ? 1.1 : 3.5, 0.25, dt);
     }
     if (rimLightRef.current) {
       easing.dampC(rimLightRef.current.color, themeConfig.rimLight, 0.25, dt);
-      easing.damp(rimLightRef.current, 'intensity', isLight ? 2.0 : 2.8, 0.25, dt);
+      easing.damp(rimLightRef.current, 'intensity', isLight ? 0.7 : 2.8, 0.25, dt);
     }
     if (spotLightRef.current) {
       easing.dampC(spotLightRef.current.color, themeConfig.spotLight, 0.25, dt);
-      easing.damp(spotLightRef.current, 'intensity', isLight ? 2.2 : 3.0, 0.25, dt);
+      easing.damp(spotLightRef.current, 'intensity', isLight ? 1.2 : 3.0, 0.25, dt);
     }
     if (accentLightRef.current) {
-      easing.dampC(accentLightRef.current.color, targetAccent, 0.25, dt);
-      easing.damp(accentLightRef.current, 'intensity', isLight ? 1.2 : 2.4, 0.25, dt);
+      easing.dampC(accentLightRef.current.color, stageAccent, 0.25, dt);
+      easing.damp(accentLightRef.current, 'intensity', isLight ? 0.55 : 2.4, 0.25, dt);
     }
     if (floorMatRef.current) {
       easing.dampC(floorMatRef.current.color, themeConfig.floorColor, 0.25, dt);
-      easing.damp(
-        floorMatRef.current,
-        'roughness',
-        themeConfig.roughness ?? (isLight ? 0.4 : 0.3),
-        0.25,
-        dt
-      );
-      easing.damp(
-        floorMatRef.current,
-        'metalness',
-        themeConfig.metalness ?? (isLight ? 0.1 : 0.6),
-        0.25,
-        dt
-      );
+      easing.damp(floorMatRef.current, 'roughness', targetFloorRoughness, 0.25, dt);
+      easing.damp(floorMatRef.current, 'metalness', targetFloorMetalness, 0.25, dt);
     }
     if (floorGlowMatRef.current) {
-      easing.dampC(floorGlowMatRef.current.color, targetAccent, 0.25, dt);
-      easing.damp(floorGlowMatRef.current, 'opacity', isLight ? 0.12 : 0.2, 0.25, dt);
+      easing.dampC(floorGlowMatRef.current.color, stageAccent, 0.25, dt);
+      easing.damp(floorGlowMatRef.current, 'opacity', isLight ? 0.08 : 0.2, 0.25, dt);
     }
     if (ringMat1Ref.current) {
       easing.dampC(ringMat1Ref.current.color, themeConfig.sparkle, 0.25, dt);
+      easing.damp(ringMat1Ref.current, 'opacity', isLight ? 0.08 : 0.18, 0.25, dt);
     }
     if (ringMat2Ref.current) {
       easing.dampC(ringMat2Ref.current.color, themeConfig.sparkle, 0.25, dt);
+      easing.damp(ringMat2Ref.current, 'opacity', isLight ? 0.05 : 0.12, 0.25, dt);
     }
   });
 
@@ -166,7 +162,7 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
             ref={floorGlowMatRef}
             map={floorGlowTex}
             transparent
-            opacity={0.18}
+            opacity={isLight ? 0.08 : 0.2}
             depthWrite={false}
           />
         </mesh>
@@ -178,7 +174,7 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
         <meshBasicMaterial
           ref={ringMat1Ref}
           transparent
-          opacity={isLight ? 0.14 : 0.18}
+          opacity={isLight ? 0.08 : 0.18}
           depthWrite={false}
         />
       </mesh>
@@ -187,7 +183,7 @@ function SceneEnvironment({ themeConfig, isLight, activeAccent }) {
         <meshBasicMaterial
           ref={ringMat2Ref}
           transparent
-          opacity={isLight ? 0.09 : 0.12}
+          opacity={isLight ? 0.05 : 0.12}
           depthWrite={false}
         />
       </mesh>

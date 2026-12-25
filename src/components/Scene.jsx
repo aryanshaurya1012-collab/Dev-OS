@@ -233,17 +233,38 @@ export default function Scene({
   wasDraggedRef,
   onCardHoverChange,
   reducedMotion = false,
+  onWebGLFallback,
 }) {
   const mode = portfolioData.mode || 'dark';
   const themeConfig = getActiveTheme(portfolioData.theme, mode);
   const isLight = mode === 'light';
   const activeProject = portfolioData.projects?.[activeIndex];
+  const cleanupContextListenerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupContextListenerRef.current?.();
+    };
+  }, []);
 
   return (
     <Canvas
       dpr={[1, 1.5]}
       camera={{ position: [0, 0, 16.2], fov: 32 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
+      onCreated={({ gl }) => {
+        cleanupContextListenerRef.current?.();
+        const canvas = gl?.domElement;
+        if (!canvas) return;
+        const handleContextLost = (e) => {
+          e.preventDefault();
+          onWebGLFallback?.();
+        };
+        canvas.addEventListener('webglcontextlost', handleContextLost);
+        cleanupContextListenerRef.current = () => {
+          canvas.removeEventListener('webglcontextlost', handleContextLost);
+        };
+      }}
     >
       <SceneEnvironment
         themeConfig={themeConfig}

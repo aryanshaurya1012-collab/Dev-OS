@@ -3,6 +3,36 @@ export const defaultPortfolioData = {
   role: "Creative Developer & Systems Architect",
   location: "San Francisco, CA",
   bio: "Specializing in real-time WebGL materiality, distributed systems, and cinematic digital presence. Crafting high-performance spatial interfaces and autonomous computational visualizers.",
+  avatar: "",
+  resumeUrl: "",
+  availability: {
+    status: "Online",
+    label: "Available",
+    tone: "emerald",
+  },
+  experience: [
+    {
+      id: "exp-1",
+      role: "Principal Systems Architect",
+      company: "Vane Spatial Lab",
+      period: "2024 — Present",
+      summary: "Leading WebGL2/WebGPU rendering architecture and spatial interface systems for interactive developer tools.",
+    },
+    {
+      id: "exp-2",
+      role: "Staff Creative Technologist",
+      company: "Monolith Studio",
+      period: "2021 — 2024",
+      summary: "Built generative shader pipelines, audio-reactive visualizers, and design token platforms.",
+    },
+    {
+      id: "exp-3",
+      role: "Senior Frontend Engineer",
+      company: "Kinetix Interactive",
+      period: "2019 — 2021",
+      summary: "Engineered 60 FPS kinetic typography and low-latency telemetry dashboards in React and Three.js.",
+    },
+  ],
   theme: "wine",
   mode: "dark",
   socials: {

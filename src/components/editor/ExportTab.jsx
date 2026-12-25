@@ -1,18 +1,41 @@
 import { useState } from 'react';
-import { Copy, Check, Download, Upload, FileText } from 'lucide-react';
+import { Copy, Check, Download, Upload, FileText, Share2, Eye } from 'lucide-react';
 import { sanitizePortfolioData } from '../../utils/portfolioSchema';
+import { encodePortfolioShare } from '../../utils/shareLink';
 
 export default function ExportTab({
   portfolioData,
   setPortfolioData,
+  onPreviewVisitor,
   isLight,
   inputCls,
   labelCls,
   showToast,
 }) {
   const [copied, setCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importError, setImportError] = useState(null);
+
+  const handleCopyShareLink = async () => {
+    try {
+      const { url, strippedImagesCount } = await encodePortfolioShare(portfolioData);
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2200);
+      if (strippedImagesCount > 0) {
+        showToast(
+          `Copied link (${strippedImagesCount} local uploaded image${
+            strippedImagesCount > 1 ? 's' : ''
+          } omitted from URL)`
+        );
+      } else {
+        showToast('Copied live share link to clipboard!');
+      }
+    } catch {
+      showToast('Failed to generate or copy share link');
+    }
+  };
 
   const handleCopyJSON = async () => {
     try {
@@ -93,6 +116,75 @@ export default function ExportTab({
 
   return (
     <div className="space-y-6">
+      {/* Publish & Share */}
+      <div
+        className={`p-5 rounded-2xl border space-y-4 ${
+          isLight
+            ? 'bg-zinc-50 border-zinc-200'
+            : 'bg-white/[0.03] border-white/10'
+        }`}
+      >
+        <div>
+          <label className={labelCls}>Publish &amp; Share</label>
+          <p className="text-xs text-zinc-500">
+            Generate a zero-backend compressed live URL or preview how visitors see your showcase.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className={`px-5 py-2.5 rounded-xl font-sans text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-sm ${
+              isLight
+                ? 'bg-zinc-950 text-white hover:bg-black'
+                : 'bg-white text-black hover:bg-zinc-200'
+            }`}
+          >
+            {shareCopied ? (
+              <>
+                <Check size={14} className="text-emerald-500" />
+                <span>Share Link Copied</span>
+              </>
+            ) : (
+              <>
+                <Share2 size={14} />
+                <span>Copy Live Share Link</span>
+              </>
+            )}
+          </button>
+
+          {onPreviewVisitor && (
+            <button
+              type="button"
+              onClick={onPreviewVisitor}
+              className={`px-5 py-2.5 rounded-xl border font-sans text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                isLight
+                  ? 'bg-white hover:bg-zinc-100 border-zinc-300 text-zinc-900'
+                  : 'bg-white/5 hover:bg-white/10 border-white/15 text-white'
+              }`}
+            >
+              <Eye size={14} />
+              <span>Preview as Visitor</span>
+            </button>
+          )}
+        </div>
+
+        {/* Self-Host Free 3-Step Tip */}
+        <div
+          className={`pt-3 border-t text-[11px] font-mono space-y-1 ${
+            isLight ? 'border-zinc-200 text-zinc-600' : 'border-white/10 text-zinc-400'
+          }`}
+        >
+          <p className="font-bold uppercase tracking-wider text-zinc-500">
+            Self-Host Free (Vercel / Netlify / GitHub Pages)
+          </p>
+          <p>1. Export <code className="underline">portfolio-config.js</code> below and replace <code className="underline">src/data/portfolio.js</code>&apos;s default export.</p>
+          <p>2. Run <code className="underline">npm run build</code> to generate the static <code className="underline">dist/</code> bundle.</p>
+          <p>3. Deploy <code className="underline">dist/</code> to Vercel, Netlify, or GitHub Pages in seconds.</p>
+        </div>
+      </div>
+
       {/* Export Options */}
       <div>
         <label className={labelCls}>Export Portfolio Configuration</label>

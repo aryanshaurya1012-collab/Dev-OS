@@ -8,7 +8,9 @@ import {
   Edit3,
   Copy,
   Trash2,
+  Upload,
 } from 'lucide-react';
+import { compressImageFile } from '../../utils/imageUpload';
 
 const PRESET_ACCENTS = [
   { hex: '#a78bfa', name: 'Violet' },
@@ -153,6 +155,26 @@ export default function ProjectsTab({
     setNewProject(DEFAULT_NEW_PROJECT);
     setShowAddProject(false);
     showToast(`Mounted "${project.title}" to 3D matrix`);
+  };
+
+  const handleCoverUpload = async (e, projectId = null) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, {
+        maxWidth: 800,
+        quality: 0.78,
+      });
+      if (projectId) {
+        handleUpdateProjectField(projectId, 'coverImage', dataUrl);
+      } else {
+        setNewProject((p) => ({ ...p, coverImage: dataUrl }));
+      }
+      showToast('Uploaded compressed cover image');
+    } catch (err) {
+      showToast(err?.message || 'Failed to upload image');
+    }
   };
 
   return (
@@ -362,15 +384,33 @@ export default function ProjectsTab({
 
                 <div>
                   <label className={labelCls}>Cover Image URL (Optional)</label>
-                  <input
-                    type="text"
-                    value={newProject.coverImage}
-                    onChange={(e) =>
-                      setNewProject((p) => ({ ...p, coverImage: e.target.value }))
-                    }
-                    placeholder="https://..."
-                    className={inputCls}
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newProject.coverImage}
+                      onChange={(e) =>
+                        setNewProject((p) => ({ ...p, coverImage: e.target.value }))
+                      }
+                      placeholder="https://... or upload"
+                      className={inputCls}
+                    />
+                    <label
+                      className={`px-3 py-2 rounded-xl border text-xs font-sans font-semibold cursor-pointer shrink-0 flex items-center gap-1.5 transition-colors ${
+                        isLight
+                          ? 'bg-white border-zinc-300 text-zinc-800 hover:border-zinc-900'
+                          : 'bg-white/5 border-white/15 text-zinc-200 hover:border-white'
+                      }`}
+                    >
+                      <Upload size={13} />
+                      <span>Upload Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleCoverUpload(e, null)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -709,19 +749,37 @@ export default function ProjectsTab({
                     </div>
                     <div>
                       <label className={labelCls}>Cover Image URL (Optional)</label>
-                      <input
-                        type="text"
-                        value={project.coverImage || ''}
-                        onChange={(e) =>
-                          handleUpdateProjectField(
-                            project.id,
-                            'coverImage',
-                            e.target.value
-                          )
-                        }
-                        placeholder="https://..."
-                        className={inputCls}
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={project.coverImage || ''}
+                          onChange={(e) =>
+                            handleUpdateProjectField(
+                              project.id,
+                              'coverImage',
+                              e.target.value
+                            )
+                          }
+                          placeholder="https://... or upload"
+                          className={inputCls}
+                        />
+                        <label
+                          className={`px-3 py-2 rounded-xl border text-xs font-sans font-semibold cursor-pointer shrink-0 flex items-center gap-1.5 transition-colors ${
+                            isLight
+                              ? 'bg-white border-zinc-300 text-zinc-800 hover:border-zinc-900'
+                              : 'bg-white/5 border-white/15 text-zinc-200 hover:border-white'
+                          }`}
+                        >
+                          <Upload size={13} />
+                          <span>Upload Image</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleCoverUpload(e, project.id)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </div>

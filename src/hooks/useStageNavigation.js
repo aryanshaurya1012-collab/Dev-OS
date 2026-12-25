@@ -5,6 +5,8 @@ export function useStageNavigation({
   activeIndex,
   setActiveIndex,
   isAnyModalOpen,
+  isVisitorMode = false,
+  viewMode = '3d',
   onInspectActive,
   onToggleMode,
   onOpenProfile,
@@ -63,7 +65,7 @@ export function useStageNavigation({
   // Smooth Wheel, Keyboard & Touch Navigation
   useEffect(() => {
     const handleWheel = (e) => {
-      if (isAnyModalOpen) return;
+      if (isAnyModalOpen || viewMode === 'grid') return;
       if (wheelCooldown.current) return;
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (Math.abs(delta) < 18) return;
@@ -117,7 +119,7 @@ export function useStageNavigation({
         onOpenProfile();
       } else if (e.key === 'c' || e.key === 'C') {
         onOpenContact();
-      } else if (e.key === 'e' || e.key === 'E') {
+      } else if ((e.key === 'e' || e.key === 'E') && !isVisitorMode) {
         onOpenEditor();
       }
     };
@@ -126,13 +128,13 @@ export function useStageNavigation({
     let touchStartY = 0;
 
     const handleTouchStart = (e) => {
-      if (isAnyModalOpen) return;
+      if (isAnyModalOpen || viewMode === 'grid') return;
       touchStartX = e.changedTouches[0].screenX;
       touchStartY = e.changedTouches[0].screenY;
     };
 
     const handleTouchEnd = (e) => {
-      if (isAnyModalOpen) return;
+      if (isAnyModalOpen || viewMode === 'grid') return;
       const touchEndX = e.changedTouches[0].screenX;
       const touchEndY = e.changedTouches[0].screenY;
       const diffX = touchEndX - touchStartX;
@@ -160,6 +162,8 @@ export function useStageNavigation({
     };
   }, [
     isAnyModalOpen,
+    isVisitorMode,
+    viewMode,
     totalProjects,
     activeIndex,
     setActiveIndex,
@@ -176,7 +180,7 @@ export function useStageNavigation({
   // Tactile Horizontal Pointer Drag-to-Scrub on 3D Stage
   const handleStagePointerDown = useCallback(
     (e) => {
-      if (isAnyModalOpen || e.button !== 0) return;
+      if (isAnyModalOpen || viewMode === 'grid' || e.button !== 0) return;
       if (e.target.closest('button, a, input, textarea, select')) return;
 
       const startX = e.clientX;
@@ -228,7 +232,7 @@ export function useStageNavigation({
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
     },
-    [isAnyModalOpen, totalProjects, activeIndex, setActiveIndex]
+    [isAnyModalOpen, viewMode, totalProjects, activeIndex, setActiveIndex]
   );
 
   return {

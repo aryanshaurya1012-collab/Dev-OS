@@ -27,6 +27,7 @@ export default function EditorModal({
   setPortfolioData,
   onFocusProject,
   onResetIndex,
+  onPreviewVisitor,
   onResetDefault,
   mode = 'dark',
 }) {
@@ -228,8 +229,10 @@ export default function EditorModal({
                 <ProfileTab
                   portfolioData={portfolioData}
                   setPortfolioData={setPortfolioData}
+                  isLight={isLight}
                   inputCls={inputCls}
                   labelCls={labelCls}
+                  showToast={showToast}
                 />
               )}
 
@@ -289,6 +292,7 @@ export default function EditorModal({
                 <ExportTab
                   portfolioData={portfolioData}
                   setPortfolioData={setPortfolioData}
+                  onPreviewVisitor={onPreviewVisitor}
                   isLight={isLight}
                   inputCls={inputCls}
                   labelCls={labelCls}

@@ -13,6 +13,8 @@ import {
   Play,
   Pause,
   CornerDownLeft,
+  Box,
+  LayoutGrid,
 } from 'lucide-react';
 import { THEMES } from '../data/portfolio';
 
@@ -26,6 +28,9 @@ export default function CommandPalette({
   onSelectTheme,
   mode = 'dark',
   onToggleMode,
+  viewMode = '3d',
+  onToggleViewMode,
+  isVisitorMode = false,
   isAutoPlay,
   onToggleAutoPlay,
   onOpenProfile,
@@ -91,6 +96,21 @@ export default function CommandPalette({
         },
       },
       {
+        id: 'act-view-mode',
+        group: 'Actions',
+        label:
+          viewMode === '3d'
+            ? 'Switch to 2D Grid View'
+            : 'Switch to 3D Stage View',
+        subtitle: 'Toggle layout mode',
+        icon: viewMode === '3d' ? LayoutGrid : Box,
+        keywords: 'grid 3d view layout cards gallery',
+        run: () => {
+          onToggleViewMode?.();
+          onClose();
+        },
+      },
+      {
         id: 'act-autoplay',
         group: 'Actions',
         label: isAutoPlay ? 'Pause Auto-Showcase' : 'Start Auto-Showcase Tour',
@@ -126,18 +146,22 @@ export default function CommandPalette({
           onOpenContact();
         },
       },
-      {
-        id: 'act-editor',
-        group: 'Actions',
-        label: 'Open Portfolio Maker Studio',
-        subtitle: 'Shortcut: E',
-        icon: Sparkles,
-        keywords: 'editor studio customize export json',
-        run: () => {
-          onClose();
-          onOpenEditor();
-        },
-      },
+      ...(!isVisitorMode
+        ? [
+            {
+              id: 'act-editor',
+              group: 'Actions',
+              label: 'Open Portfolio Maker Studio',
+              subtitle: 'Shortcut: E',
+              icon: Sparkles,
+              keywords: 'editor studio customize export json',
+              run: () => {
+                onClose();
+                onOpenEditor();
+              },
+            },
+          ]
+        : []),
     ];
 
     const themeItems = Object.values(THEMES).map((t) => ({
@@ -167,11 +191,14 @@ export default function CommandPalette({
     projects,
     query,
     isLight,
+    viewMode,
+    isVisitorMode,
     isAutoPlay,
     currentThemeId,
     onSelectProject,
     onInspectProject,
     onToggleMode,
+    onToggleViewMode,
     onToggleAutoPlay,
     onOpenProfile,
     onOpenContact,

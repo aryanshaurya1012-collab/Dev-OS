@@ -2,10 +2,23 @@ import { defaultPortfolioData, getActiveTheme } from '../data/portfolio';
 
 export const STORAGE_KEY = 'devos_showcase_v4';
 
-export function sanitizeUrl(url, { allowMailto = false } = {}) {
+const DATA_IMAGE_RE =
+  /^data:image\/(png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=]+$/i;
+
+const AVAILABILITY_STATUSES = ['Online', 'Freelance', 'Booked'];
+const AVAILABILITY_TONES = ['emerald', 'amber', 'zinc'];
+
+export function sanitizeUrl(
+  url,
+  { allowMailto = false, allowDataImage = false } = {}
+) {
   if (typeof url !== 'string') return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
+
+  if (allowDataImage && DATA_IMAGE_RE.test(trimmed)) {
+    return trimmed;
+  }
 
   try {
     const parsed = new URL(trimmed);
@@ -46,6 +59,66 @@ function normalizeHighlights(highlights) {
     .filter((h) => typeof h === 'string')
     .map((h) => h.trim())
     .filter(Boolean);
+}
+
+function normalizeAvailability(rawAvailability, fallbackAvailability) {
+  const fbAvail = fallbackAvailability || {
+    status: 'Online',
+    label: 'Available',
+    tone: 'emerald',
+  };
+  if (!rawAvailability || typeof rawAvailability !== 'object') {
+    return { ...fbAvail };
+  }
+
+  const status = AVAILABILITY_STATUSES.includes(rawAvailability.status)
+    ? rawAvailability.status
+    : fbAvail.status;
+
+  const tone = AVAILABILITY_TONES.includes(rawAvailability.tone)
+    ? rawAvailability.tone
+    : status === 'Online'
+    ? 'emerald'
+    : status === 'Freelance'
+    ? 'amber'
+    : 'zinc';
+
+  const label =
+    typeof rawAvailability.label === 'string' && rawAvailability.label.trim()
+      ? rawAvailability.label.trim()
+      : fbAvail.label;
+
+  return { status, label, tone };
+}
+
+function normalizeExperience(rawExperience, fallbackExperience) {
+  if (!Array.isArray(rawExperience)) {
+    return Array.isArray(fallbackExperience) ? [...fallbackExperience] : [];
+  }
+
+  const seenIds = new Set();
+  return rawExperience
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const baseId =
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim()
+          : `exp-${idx + 1}`;
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (seenIds.has(uniqueId)) {
+        uniqueId = `${baseId}-${suffix++}`;
+      }
+      seenIds.add(uniqueId);
+
+      return {
+        id: uniqueId,
+        role: typeof item.role === 'string' ? item.role.trim() : '',
+        company: typeof item.company === 'string' ? item.company.trim() : '',
+        period: typeof item.period === 'string' ? item.period.trim() : '',
+        summary: typeof item.summary === 'string' ? item.summary.trim() : '',
+      };
+    });
 }
 
 export function sanitizePortfolioData(raw, fallback = defaultPortfolioData) {
@@ -130,7 +203,7 @@ export function sanitizePortfolioData(raw, fallback = defaultPortfolioData) {
         description:
           typeof p.description === 'string' ? p.description.trim() : '',
         metric: typeof p.metric === 'string' ? p.metric.trim() : '',
-        coverImage: sanitizeUrl(p.coverImage || ''),
+        coverImage: sanitizeUrl(p.coverImage || '', { allowDataImage: true }),
         tech: normalizeTech(p.tech),
         highlights: normalizeHighlights(p.highlights),
         liveUrl: sanitizeUrl(p.liveUrl || ''),
@@ -160,6 +233,10 @@ export function sanitizePortfolioData(raw, fallback = defaultPortfolioData) {
         : fb.location || '',
     bio:
       typeof src.bio === 'string' && src.bio.trim() ? src.bio.trim() : fb.bio,
+    avatar: sanitizeUrl(src.avatar ?? fb.avatar ?? '', { allowDataImage: true }),
+    resumeUrl: sanitizeUrl(src.resumeUrl ?? fb.resumeUrl ?? ''),
+    availability: normalizeAvailability(src.availability, fb.availability),
+    experience: normalizeExperience(src.experience, fb.experience),
     theme,
     mode,
     socials,

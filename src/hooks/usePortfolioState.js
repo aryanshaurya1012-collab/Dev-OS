@@ -5,9 +5,21 @@ import {
   sanitizePortfolioData,
   parseHashState,
 } from '../utils/portfolioSchema';
+import { decodePortfolioShare } from '../utils/shareLink';
+
+function hasShareHash() {
+  return (
+    typeof window !== 'undefined' && window.location.hash.includes('share=')
+  );
+}
 
 export function usePortfolioState() {
   const initialHashRef = useRef(parseHashState());
+  const initialShareRef = useRef(hasShareHash());
+
+  const [isSharedView, setIsSharedView] = useState(initialShareRef.current);
+  const [isVisitorMode, setIsVisitorMode] = useState(initialShareRef.current);
+  const [viewMode, setViewMode] = useState('3d');
 
   const [portfolioData, setPortfolioData] = useState(() => {
     let base = defaultPortfolioData;
@@ -18,15 +30,17 @@ export function usePortfolioState() {
       localStorage.removeItem('portfolio_maker_data');
       localStorage.removeItem('devos_showcase_v3');
 
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (
-          parsed?.projects?.length &&
-          !parsed?.name?.toLowerCase().includes('shaurya') &&
-          !parsed?.name?.toLowerCase().includes('aryan')
-        ) {
-          base = sanitizePortfolioData(parsed, defaultPortfolioData);
+      if (!initialShareRef.current) {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (
+            parsed?.projects?.length &&
+            !parsed?.name?.toLowerCase().includes('shaurya') &&
+            !parsed?.name?.toLowerCase().includes('aryan')
+          ) {
+            base = sanitizePortfolioData(parsed, defaultPortfolioData);
+          }
         }
       }
     } catch {
@@ -54,14 +68,38 @@ export function usePortfolioState() {
     return idx >= 0 ? idx : 0;
   });
 
-  // Sync to localStorage
+  // Hydrate shared portfolio from #share= link without clobbering localStorage draft
   useEffect(() => {
+    if (!initialShareRef.current) return;
+    let cancelled = false;
+
+    decodePortfolioShare(window.location.hash).then((decoded) => {
+      if (cancelled) return;
+      if (decoded && typeof decoded === 'object') {
+        setPortfolioData(sanitizePortfolioData(decoded, defaultPortfolioData));
+        setActiveIndex(0);
+        setIsSharedView(true);
+        setIsVisitorMode(true);
+      } else {
+        setIsSharedView(false);
+        setIsVisitorMode(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sync to localStorage (skipped in shared view so visitor never overwrites their own draft)
+  useEffect(() => {
+    if (isSharedView) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(portfolioData));
     } catch (e) {
       console.error(e);
     }
-  }, [portfolioData]);
+  }, [portfolioData, isSharedView]);
 
   // Dynamic document title sync
   useEffect(() => {
@@ -86,8 +124,9 @@ export function usePortfolioState() {
     }
   }, [totalProjects, activeIndex]);
 
-  // Sync active project, theme & mode to URL hash for shareable deep links
+  // Sync active project, theme & mode to URL hash (preserved in shared view)
   useEffect(() => {
+    if (isSharedView) return;
     try {
       const params = new URLSearchParams();
       if (activeProject?.id) params.set('project', activeProject.id);
@@ -100,13 +139,17 @@ export function usePortfolioState() {
     } catch {
       // Ignore history API restrictions in embedded contexts
     }
-  }, [activeProject?.id, currentTheme.id, mode]);
+  }, [activeProject?.id, currentTheme.id, mode, isSharedView]);
 
   const toggleMode = useCallback(() => {
     setPortfolioData((prev) => ({
       ...prev,
       mode: prev.mode === 'light' ? 'dark' : 'light',
     }));
+  }, []);
+
+  const toggleViewMode = useCallback(() => {
+    setViewMode((prev) => (prev === '3d' ? 'grid' : '3d'));
   }, []);
 
   const setTheme = useCallback((themeId) => {
@@ -140,5 +183,11 @@ export function usePortfolioState() {
     toggleMode,
     setTheme,
     resetDefault,
+    isVisitorMode,
+    setIsVisitorMode,
+    isSharedView,
+    viewMode,
+    setViewMode,
+    toggleViewMode,
   };
 }

@@ -27,20 +27,17 @@ function FallbackCard2D({
     <article
       ref={cardRef}
       onClick={() => {
-        if (isActive) {
-          onInspect(project);
-        } else {
-          onSelect(index);
-        }
+        onSelect(index);
+        onInspect(project);
       }}
-      className={`snap-center shrink-0 w-[310px] sm:w-[370px] rounded-[22px] p-[6px] border transition-all duration-300 cursor-pointer select-none ${
+      className={`rounded-[22px] p-[6px] border transition-all duration-300 cursor-pointer select-none ${
         isActive
           ? isLight
-            ? 'scale-100 border-zinc-300 bg-white/95 shadow-[0_24px_55px_rgba(0,0,0,0.16)]'
-            : 'scale-100 border-white/25 shadow-[0_28px_70px_rgba(0,0,0,0.85)]'
+            ? 'border-zinc-400 bg-white/95 shadow-[0_20px_50px_rgba(0,0,0,0.16)] ring-2 ring-zinc-900/15'
+            : 'border-white/30 shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-white/25'
           : isLight
-          ? 'scale-[0.93] opacity-75 border-zinc-200/80 bg-white/85 hover:opacity-95'
-          : 'scale-[0.93] opacity-70 border-white/10 hover:opacity-95'
+          ? 'border-zinc-200/80 bg-white/90 hover:border-zinc-300 shadow-[0_12px_35px_rgba(0,0,0,0.08)]'
+          : 'border-white/15 hover:border-white/25 shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
       }`}
       style={
         isLight
@@ -53,7 +50,7 @@ function FallbackCard2D({
       }
     >
       <div
-        className={`h-[440px] sm:h-[480px] rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden border ${
+        className={`h-[430px] rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden border ${
           isLight
             ? 'bg-white border-zinc-200/80 text-zinc-950'
             : 'bg-[#0a080e] border-white/10 text-white'
@@ -167,7 +164,7 @@ function FallbackCard2D({
                     isLight ? 'text-zinc-950' : 'text-zinc-300'
                   }`}
                 >
-                  {project.metric || '2D Showcase Mode'}
+                  {project.metric || 'Interactive Node'}
                 </span>
               </div>
               <span className="font-mono text-[10px] text-zinc-500">DEV-OS</span>
@@ -234,7 +231,7 @@ export default function FallbackGallery2D({
     if (activeCard) {
       activeCard.scrollIntoView({
         behavior: 'smooth',
-        inline: 'center',
+        inline: 'nearest',
         block: 'nearest',
       });
     }
@@ -243,8 +240,8 @@ export default function FallbackGallery2D({
   if (!projects.length) return null;
 
   return (
-    <div className="w-full h-full flex items-center justify-center pt-20 pb-24 px-4 sm:px-10">
-      <div className="w-full flex items-center gap-6 overflow-x-auto snap-x snap-mandatory py-6 px-[max(1rem,calc(50%-185px))] scrollbar-none">
+    <div className="w-full h-full overflow-y-auto pt-24 pb-28 px-6 sm:px-12">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {projects.map((project, index) => (
           <FallbackCard2D
             key={project.id || index}

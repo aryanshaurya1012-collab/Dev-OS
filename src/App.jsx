@@ -28,6 +28,11 @@ export default function App() {
     toggleMode,
     setTheme,
     resetDefault,
+    isVisitorMode,
+    setIsVisitorMode,
+    isSharedView,
+    viewMode,
+    toggleViewMode,
   } = usePortfolioState();
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -65,6 +70,8 @@ export default function App() {
     activeIndex,
     setActiveIndex,
     isAnyModalOpen,
+    isVisitorMode,
+    viewMode,
     onInspectActive: handleInspectActive,
     onToggleMode: toggleMode,
     onOpenProfile: useCallback(() => setIsProfileOpen(true), []),
@@ -104,9 +111,9 @@ export default function App() {
           : ''}
       </div>
 
-      {/* 3D WebGL Stage (with ErrorBoundary + 2D Fallback) */}
+      {/* 3D WebGL Stage or 2D Grid View / WebGL Fallback */}
       <div className="absolute inset-0 z-0" onPointerDown={nav.handleStagePointerDown}>
-        {webglFailed ? (
+        {webglFailed || viewMode === 'grid' ? (
           <FallbackGallery2D {...fallbackProps} />
         ) : (
           <SceneErrorBoundary fallbackProps={fallbackProps}>
@@ -132,7 +139,12 @@ export default function App() {
         portfolioData={portfolioData}
         currentTheme={currentTheme}
         isLight={isLight}
+        viewMode={viewMode}
+        isVisitorMode={isVisitorMode}
+        isSharedView={isSharedView}
         onToggleMode={toggleMode}
+        onToggleViewMode={toggleViewMode}
+        onExitVisitorMode={() => setIsVisitorMode(false)}
         onSelectTheme={setTheme}
         onOpenCommand={() => setIsCommandOpen(true)}
         onResetWork={() => {
@@ -156,6 +168,7 @@ export default function App() {
         isLight={isLight}
         isAutoPlay={nav.isAutoPlay}
         isAnyModalOpen={isAnyModalOpen}
+        isVisitorMode={isVisitorMode}
         onToggleAutoPlay={() => nav.setIsAutoPlay((prev) => !prev)}
         onSelectIndex={(idx) => {
           nav.setIsAutoPlay(false);
@@ -214,6 +227,9 @@ export default function App() {
           onSelectTheme={setTheme}
           mode={mode}
           onToggleMode={toggleMode}
+          viewMode={viewMode}
+          onToggleViewMode={toggleViewMode}
+          isVisitorMode={isVisitorMode}
           isAutoPlay={nav.isAutoPlay}
           onToggleAutoPlay={() => nav.setIsAutoPlay((prev) => !prev)}
           onOpenProfile={() => setIsProfileOpen(true)}
@@ -236,6 +252,10 @@ export default function App() {
           onResetIndex={() => {
             nav.setIsAutoPlay(false);
             setActiveIndex(0);
+          }}
+          onPreviewVisitor={() => {
+            setIsEditorOpen(false);
+            setIsVisitorMode(true);
           }}
           onResetDefault={resetDefault}
           mode={mode}

@@ -10,6 +10,7 @@ export default function BottomHud({
   isLight,
   isAutoPlay,
   isAnyModalOpen,
+  isVisitorMode = false,
   onToggleAutoPlay,
   onSelectIndex,
   onPrev,
@@ -82,7 +83,7 @@ export default function BottomHud({
         </span>
       </div>
 
-      {/* Center: Mobile Dots + Prev / Edit Portfolio / Next Controls + Frosted Gesture Hint */}
+      {/* Center: Mobile Dots + Prev / (Edit Portfolio) / Next Controls + Frosted Gesture Hint */}
       <div className="mx-auto flex flex-col items-center gap-2 pointer-events-auto">
         <div className="flex sm:hidden items-center gap-1.5 px-3 py-1 rounded-full border backdrop-blur-md bg-black/35 border-white/15">
           {projects.map((proj, idx) => (
@@ -117,21 +118,23 @@ export default function BottomHud({
             ←
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenEditor}
-            title="Open Portfolio Studio (E)"
-            className={`px-7 py-2.5 rounded-full border text-xs tracking-[0.22em] uppercase transition-all duration-300 cursor-pointer shadow-lg ${
-              isLight
-                ? 'bg-white border-zinc-300 text-zinc-950 font-bold hover:bg-zinc-950 hover:text-white'
-                : 'bg-black/65 border-white/20 text-white font-semibold hover:bg-white hover:text-black'
-            }`}
-            style={{
-              borderColor: `${currentTheme.accent}80`,
-            }}
-          >
-            ✦ Edit Portfolio
-          </button>
+          {!isVisitorMode && (
+            <button
+              type="button"
+              onClick={onOpenEditor}
+              title="Open Portfolio Studio (E)"
+              className={`px-7 py-2.5 rounded-full border text-xs tracking-[0.22em] uppercase transition-all duration-300 cursor-pointer shadow-lg ${
+                isLight
+                  ? 'bg-white border-zinc-300 text-zinc-950 font-bold hover:bg-zinc-950 hover:text-white'
+                  : 'bg-black/65 border-white/20 text-white font-semibold hover:bg-white hover:text-black'
+              }`}
+              style={{
+                borderColor: `${currentTheme.accent}80`,
+              }}
+            >
+              ✦ Edit Portfolio
+            </button>
+          )}
 
           <button
             type="button"

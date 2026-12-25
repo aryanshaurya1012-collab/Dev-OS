@@ -1,12 +1,17 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sun, Moon, Search } from 'lucide-react';
+import { Sun, Moon, Search, Box, LayoutGrid, EyeOff } from 'lucide-react';
 import { THEMES } from '../data/portfolio';
 
 export default function TopHud({
   portfolioData,
   currentTheme,
   isLight,
+  viewMode = '3d',
+  isVisitorMode = false,
+  isSharedView = false,
   onToggleMode,
+  onToggleViewMode,
+  onExitVisitorMode,
   onSelectTheme,
   onOpenCommand,
   onResetWork,
@@ -15,8 +20,8 @@ export default function TopHud({
 }) {
   return (
     <header className="absolute top-0 left-0 right-0 z-20 px-4 sm:px-10 py-3.5 sm:py-4 flex flex-wrap md:grid md:grid-cols-[1fr_auto_1fr] items-center gap-3 pointer-events-none">
-      {/* Left: Brand, Mode Switcher, Command Trigger & 5 Color Theme Pills */}
-      <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto justify-self-start">
+      {/* Left: Brand, Mode Switcher, Theme Pills, View Toggle & Command Trigger */}
+      <div className="flex items-center gap-2 sm:gap-2.5 pointer-events-auto justify-self-start">
         <span
           className={`text-[11px] sm:text-xs tracking-[0.25em] uppercase font-mono transition-colors ${
             isLight ? 'text-zinc-950 font-bold' : 'text-white/80 font-medium'
@@ -81,6 +86,22 @@ export default function TopHud({
           ))}
         </div>
 
+        {/* 3D / Grid View Toggle */}
+        <button
+          type="button"
+          onClick={onToggleViewMode}
+          title={viewMode === '3d' ? 'Switch to 2D Grid View' : 'Switch to 3D Stage View'}
+          aria-label={viewMode === '3d' ? 'Switch to 2D Grid View' : 'Switch to 3D Stage View'}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono uppercase tracking-wider transition-all cursor-pointer ${
+            isLight
+              ? 'bg-white/90 border-zinc-300 text-zinc-800 hover:text-black hover:border-zinc-900 shadow-sm'
+              : 'bg-black/45 border-white/15 text-white/75 hover:text-white hover:border-white/40'
+          }`}
+        >
+          {viewMode === '3d' ? <LayoutGrid size={12} /> : <Box size={12} />}
+          <span className="hidden xl:inline">{viewMode === '3d' ? 'Grid' : '3D'}</span>
+        </button>
+
         {/* Command Palette Trigger */}
         <button
           type="button"
@@ -119,10 +140,25 @@ export default function TopHud({
 
       {/* Right Interactive Navigation */}
       <nav
-        className={`order-2 md:order-3 ml-auto md:ml-0 flex items-center gap-4 sm:gap-6 text-xs tracking-[0.22em] uppercase pointer-events-auto font-mono transition-colors justify-self-end ${
+        className={`order-2 md:order-3 ml-auto md:ml-0 flex items-center gap-3 sm:gap-5 text-xs tracking-[0.22em] uppercase pointer-events-auto font-mono transition-colors justify-self-end ${
           isLight ? 'text-zinc-950 font-bold' : 'text-white/85 font-medium'
         }`}
       >
+        {isVisitorMode && !isSharedView && (
+          <button
+            type="button"
+            onClick={onExitVisitorMode}
+            className={`px-3 py-1 rounded-full border text-[10px] tracking-[0.16em] uppercase font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              isLight
+                ? 'bg-zinc-950 text-white border-zinc-950 hover:bg-black shadow-sm'
+                : 'bg-amber-400 text-black border-amber-300 hover:bg-amber-300 shadow-sm'
+            }`}
+          >
+            <EyeOff size={11} />
+            <span>Exit Preview</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onResetWork}
